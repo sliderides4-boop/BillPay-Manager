@@ -1,0 +1,291 @@
+import { StrictMode, useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight, BarChart3, Building2, ChevronDown, CircleDollarSign, ClipboardList, FileText,
+  LayoutDashboard, LogOut, Menu, Plus, ReceiptText, Users, WalletCards, X,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { api, ApiError, errorText, json } from './api'
+import type { Report } from './api'
+import { BillList, Brand, Empty, ErrorMessage, Success } from './components'
+import { Auth, BusinessForm, CustomerForm, DocumentDetail, DocumentForm } from './forms'
+import { amountText, currencies, currencyLabel, documentNumber } from './domain'
+import type { Bill, Business, Currency, Customer, Kind, Profile } from './domain'
+import './styles.css'
+
+type View = 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports'
+type ModalState = { type: 'customer'; customer?: Customer; next?: Kind } | { type: 'business' }
+  | { type: 'document'; kind: Kind } | { type: 'detail'; bill: Bill }
+
+const navigation: { view: View; name: string; icon: LucideIcon }[] = [
+  { view: 'overview', name: 'Overview', icon: LayoutDashboard },
+  { view: 'invoices', name: 'Invoices', icon: ReceiptText },
+  { view: 'quotations', name: 'Quotations', icon: ClipboardList },
+  { view: 'customers', name: 'Customers', icon: Users },
+  { view: 'reports', name: 'Reports', icon: BarChart3 },
+]
+
+const viewCopy: Record<View, [string, string]> = {
+  overview: ['Overview', 'See what you’ve billed, what’s been paid and what’s outstanding.'],
+  invoices: ['Invoices', 'Issue invoices and keep track of payments.'],
+  quotations: ['Quotations', 'Prepare pricing and validity dates for your customers.'],
+  customers: ['Customers', 'Manage the billing details you use on your documents.'],
+  reports: ['Reports', 'Review your all-time invoice totals by currency.'],
+}
+
+function storageSelection() {
+  try { return localStorage.getItem('billpay-workspace') ?? '' } catch { return '' }
+}
+
+function rememberWorkspace(id: string) {
+  try { localStorage.setItem('billpay-workspace', id) } catch { /* Workspaces can still be switched in this tab. */ }
+}
+
+function App() {
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [startupError, setStartupError] = useState('')
+  const [selected, setSelected] = useState(storageSelection)
+  const active = profile?.businesses.find(business => business.id === selected) ?? profile?.businesses[0]
+
+  useEffect(() => { void session() }, [])
+
+  async function session() {
+    setLoading(true)
+    setStartupError('')
+    try { setProfile(await api('/session')) }
+    catch (failure) {
+      if (!(failure instanceof ApiError && failure.status === 401)) setStartupError(errorText(failure))
+    } finally { setLoading(false) }
+  }
+
+  function switchWorkspace(id: string) {
+    setSelected(id)
+    rememberWorkspace(id)
+  }
+
+  function addBusiness(business: Business) {
+    setProfile(previous => previous && { ...previous, businesses: [...previous.businesses, business] })
+    switchWorkspace(business.id)
+  }
+
+  if (loading) return <main className="startup"><Brand /><p role="status">Opening your workspace…</p></main>
+  if (startupError) return <main className="startup"><Brand /><ErrorMessage message={startupError} />
+    <button className="button primary" onClick={session}>Try again</button></main>
+  if (!profile || !active) return <Auth onAuth={setProfile} />
+  return <Workspace key={active.id} profile={profile} business={active} switchWorkspace={switchWorkspace}
+    addBusiness={addBusiness} signedOut={() => setProfile(null)} />
+}
+
+function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut }: {
+  profile: Profile; business: Business; switchWorkspace: (id: string) => void;
+  addBusiness: (business: Business) => void; signedOut: () => void
+}) {
+  const workspace = business.id
+  const [view, setView] = useState<View>('overview')
+  const [bills, setBills] = useState<Bill[]>([])
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [reports, setReports] = useState<Report[]>([])
+  const [currency, setCurrency] = useState<Currency>('USD')
+  const [modal, setModal] = useState<ModalState | null>(null)
+  const [menu, setMenu] = useState(false)
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void refresh(controller.signal)
+    return () => controller.abort()
+  }, [workspace])
+
+  async function refresh(signal?: AbortSignal) {
+    setBusy(true)
+    setError('')
+    try {
+      const [nextBills, nextCustomers, nextReports] = await Promise.all([
+        api<Bill[]>('/documents', { signal }, workspace),
+        api<Customer[]>('/customers', { signal }, workspace),
+        api<Report[]>('/reports', { signal }, workspace),
+      ])
+      if (signal?.aborted) return
+      setBills(nextBills)
+      setCustomers(nextCustomers)
+      setReports(nextReports)
+    } catch (failure) {
+      if (signal?.aborted) return
+      if (failure instanceof ApiError && failure.status === 401) signedOut()
+      else setError(errorText(failure))
+    } finally { if (!signal?.aborted) setBusy(false) }
+  }
+
+  async function logout() {
+    setError('')
+    try { await api('/logout', json({})); signedOut() }
+    catch (failure) {
+      if (failure instanceof ApiError && failure.status === 401) signedOut()
+      else setError(errorText(failure))
+    }
+  }
+
+  function go(next: View) {
+    setView(next)
+    setMenu(false)
+    setSuccess('')
+    window.scrollTo(0, 0)
+  }
+
+  function issue(kind: Kind) {
+    setSuccess('')
+    if (customers.length) setModal({ type: 'document', kind })
+    else setModal({ type: 'customer', next: kind })
+  }
+
+  function open(bill: Bill) {
+    setModal({ type: 'detail', bill })
+  }
+
+  function customerSaved(customer: Customer, next?: Kind) {
+    setCustomers(previous => [...previous.filter(item => item.id !== customer.id), customer]
+      .sort((left, right) => left.name.localeCompare(right.name)))
+    setSuccess(`${customer.name} saved.`)
+    setModal(next ? { type: 'document', kind: next } : null)
+  }
+
+  function documentSaved(bill: Bill) {
+    setSuccess(`${documentNumber(bill)} issued.`)
+    open(bill)
+    void refresh()
+  }
+
+  const [title, description] = viewCopy[view]
+  const overviewReport = reports.find(report => report.currency === currency)
+  const shortName = profile.name.trim().split(/\s+/)[0]
+  const initial = business.name.trim()[0]?.toUpperCase()
+
+  return <div className="shell">
+    <aside className={menu ? 'sidebar open' : 'sidebar'} aria-label="Workspace navigation">
+      <Brand />
+      <div className="workspace-picker">
+        <span className="workspace-initial">{initial}</span>
+        <div><label htmlFor="workspace">WORKSPACE</label>
+          <select id="workspace" aria-label="Business workspace" value={workspace} onChange={event => switchWorkspace(event.target.value)}>
+            {profile.businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></div><ChevronDown size={15} className="select-caret" />
+      </div>
+      <button className="small-sidebar-button" onClick={() => { setMenu(false); setModal({ type: 'business' }) }}><Plus size={15} /> Add business</button>
+      <nav aria-label="Main navigation">
+        {navigation.map(({ view: name, name: text, icon: Icon }) => <button key={name} type="button"
+          onClick={() => go(name)} className={view === name ? 'nav-link active' : 'nav-link'}
+          aria-current={view === name ? 'page' : undefined}><Icon size={19} /> {text}</button>)}
+      </nav>
+      <div className="sidebar-profile">
+        <span className="profile-avatar">{profile.name.charAt(0).toUpperCase()}</span>
+        <div><strong>{profile.name}</strong><small>Workspace owner</small></div>
+        <button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={logout}><LogOut size={19} /></button>
+      </div>
+    </aside>
+    {menu && <button aria-label="Close navigation" className="menu-backdrop" onClick={() => setMenu(false)} />}
+    <div className="main-panel">
+      <header className="topbar">
+        <div className="breadcrumb"><button className="icon-button menu-toggle" type="button" aria-expanded={menu}
+          aria-label={menu ? 'Close navigation' : 'Open navigation'} onClick={() => setMenu(!menu)}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
+          <Building2 size={17} /><span>{business.name}</span><span className="breadcrumb-slash">/</span><strong>{title}</strong></div>
+        <span className="topbar-label"><i /> Internal billing</span>
+      </header>
+      <main className="content">
+        <div className="page-heading">
+          <div><h1>{title}</h1><p>{description}</p></div>
+          {view === 'customers' && <button className="button primary" onClick={() => setModal({ type: 'customer' })}><Plus size={18} /> Add customer</button>}
+          {view === 'invoices' && <button className="button primary" disabled={busy} onClick={() => issue('invoice')}><Plus size={18} /> New invoice</button>}
+          {view === 'quotations' && <button className="button primary" disabled={busy} onClick={() => issue('quote')}><Plus size={18} /> New quotation</button>}
+        </div>
+        <ErrorMessage message={error} />
+        <Success message={success} />
+        {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
+        {view === 'overview' && <>
+          <section className="hero">
+            <div className="hero-copy">
+              <span className="hero-label">BILLING WORKSPACE</span>
+              <h2>Welcome, {shortName}.</h2>
+              <p>Issue an invoice, create a quotation or record a payment from your workspace.</p>
+              <div className="hero-actions">
+                <button className="button hero-primary" disabled={busy} onClick={() => issue('invoice')}><Plus size={18} /> New invoice</button>
+                <button className="button hero-secondary" disabled={busy} onClick={() => issue('quote')}>New quotation <ArrowRight size={16} /></button>
+              </div>
+            </div>
+            <div className="hero-art" aria-hidden="true"><div className="art-ring" /><div className="art-paper"><ReceiptText size={34} />
+              <i /><i /><i /><span><CircleDollarSign size={22} /></span></div></div>
+          </section>
+          <section className="snapshot">
+            <div className="section-heading"><div><h2>Billing snapshot</h2><p>All-time invoice activity</p></div>
+              <div className="currency-toggle" role="group" aria-label="Snapshot currency">
+                {currencies.map(code => <button key={code} aria-pressed={currency === code} onClick={() => setCurrency(code)}>{code === 'ZWG' ? 'ZiG' : code}</button>)}
+              </div>
+            </div>
+            <Metrics currency={currency} data={overviewReport} busy={busy} />
+          </section>
+          <section className="surface">
+            <div className="section-heading inset"><div><h2>Recent documents</h2><p>Latest invoices and quotations</p></div>
+              <button className="text-button" onClick={() => go('invoices')}>View invoices <ArrowRight size={16} /></button></div>
+            {busy && !bills.length ? <p className="loading-note" role="status">Loading documents…</p> : bills.length ? <BillList bills={bills.slice(0, 6)} open={open} />
+              : <Empty title="No documents yet" detail={customers.length ? 'Issue your first invoice to start tracking what you’re owed.' : 'Add a customer to create your first invoice or quotation.'}
+                action={<button className="button secondary" onClick={() => customers.length ? issue('invoice') : setModal({ type: 'customer' })}>
+                  <Plus size={17} /> {customers.length ? 'Create first invoice' : 'Add a customer'}</button>} />}
+          </section>
+        </>}
+        {(view === 'invoices' || view === 'quotations') && <section className="surface">
+          {busy && !bills.length ? <p className="loading-note" role="status">Loading documents…</p> : (() => {
+            const kind = view === 'invoices' ? 'invoice' : 'quote'
+            const filtered = bills.filter(bill => bill.kind === kind)
+            return filtered.length ? <BillList bills={filtered} open={open} /> :
+              <Empty title={view === 'invoices' ? 'No invoices yet' : 'No quotations yet'}
+                detail={customers.length ? 'Create a document using your saved customer details.' : 'Add a customer to start issuing billing documents.'}
+                action={<button className="button secondary" onClick={() => issue(kind)}><Plus size={17} /> {view === 'invoices' ? 'New invoice' : 'New quotation'}</button>} />
+          })()}
+        </section>}
+        {view === 'customers' && <section className="surface">
+          {busy && !customers.length ? <p className="loading-note" role="status">Loading customers…</p> : customers.length ?
+            <ul className="customer-list">
+              {customers.map(customer => <li key={customer.id} className="customer-row">
+                <span className="row-icon"><Users size={19} /></span><div><strong>{customer.name}</strong>
+                  {customer.email && <small>{customer.email}</small>}{customer.phone && <small>{customer.phone}</small>}</div>
+                <button className="button secondary" onClick={() => setModal({ type: 'customer', customer })}>Edit<span className="sr-only"> {customer.name}</span></button>
+              </li>)}
+            </ul> : <Empty icon={<Users size={24} />} title="No customers yet" detail="Save customer details to reuse on invoices and quotations." />}
+        </section>}
+        {view === 'reports' && <div className="report-sections">
+          {currencies.map(code => <section key={code} className="surface report">
+            <div className="section-heading inset"><h2>{currencyLabel(code)}</h2><span>{busy ? 'Loading…' : `${reports.find(report => report.currency === code)?.invoices ?? 0} invoices`}</span></div>
+            <Metrics currency={code} data={reports.find(report => report.currency === code)} busy={busy} />
+          </section>)}
+        </div>}
+        <footer className="content-footer"><span>BillPay Manager</span><span>Internal billing records · Non-fiscal documents</span></footer>
+      </main>
+    </div>
+    {modal?.type === 'business' && <BusinessForm close={() => setModal(null)} saved={addBusiness} />}
+    {modal?.type === 'customer' && <CustomerForm workspace={workspace} customer={modal.customer}
+      close={() => setModal(null)} saved={customer => customerSaved(customer, modal.next)} />}
+    {modal?.type === 'document' && <DocumentForm workspace={workspace} customers={customers} kind={modal.kind}
+      close={() => setModal(null)} saved={documentSaved} />}
+    {modal?.type === 'detail' && <DocumentDetail workspace={workspace} initialBill={modal.bill}
+      close={() => setModal(null)} changed={() => { setSuccess('Payment recorded.'); void refresh() }} />}
+  </div>
+}
+
+function Metrics({ currency, data, busy }: { currency: Currency; data?: Report; busy: boolean }) {
+  const metrics = [
+    { title: 'Invoiced', amount: data?.billed, icon: FileText, color: 'sage' },
+    { title: 'Received', amount: data?.received, icon: WalletCards, color: 'mint' },
+    { title: 'Outstanding', amount: data?.outstanding, icon: CircleDollarSign, color: 'sand' },
+  ]
+  return <div className="metrics">
+    {metrics.map(({ title, amount, icon: Icon, color }) => <div className="metric" key={title}>
+      <span className={`metric-icon ${color}`}><Icon size={19} /></span><div><span>{title}</span>
+        <strong>{busy && amount === undefined ? '…' : amountText(amount ?? 0, currency)}</strong></div>
+      <small>{currency === 'ZWG' ? 'ZWG' : 'USD'}</small>
+    </div>)}
+  </div>
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
