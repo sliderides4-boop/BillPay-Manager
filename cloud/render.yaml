@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: billpay-sync
+    runtime: node
+    plan: 0.5c-512mb
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: node --check cloud/render.mjs
+    startCommand: node cloud/render.mjs
+    disk:
+      name: billpay-records
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24.14.0"
+      - key: BILLPAY_DB
+        value: /var/data/billpay.sqlite
+      - key: BILLPAY_NAME
+        sync: false
+      - key: BILLPAY_TOKEN
+        sync: false
