@@ -15,8 +15,9 @@ patch(root+'AndroidManifest.xml',[
   ['<!-- Permissions -->','<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />']
 ])
 patch('android/app/build.gradle',[
-  ['versionCode 1','versionCode 201'],
-  ['versionName "1.0"','versionName "0.2.1"']
+  ['release {','debug { applicationIdSuffix ".test022" }\n        release {'],
+  ['versionCode 1','versionCode 202'],
+  ['versionName "1.0"','versionName "0.2.2"']
 ])
 patch(root+'res/values/styles.xml',[
   ['<item name="android:background">@drawable/splash</item>',`<item name="windowSplashScreenBackground">#0B233E</item>
@@ -29,3 +30,11 @@ writeFileSync(root+'res/drawable/billpay.xml',`<vector xmlns:android="http://sch
   <path android:fillColor="#67EBCC" android:pathData="M31,28H77V80L69,75L61,80L54,75L47,80L39,75L31,80z"/>
   <path android:fillColor="#0B233E" android:pathData="M40,39h28v5H40zM40,50h18v5H40zM40,61h24v5H40z"/>
 </vector>`)
+
+// Keep the previously installed debug app and its private records intact.
+import {mkdirSync} from 'node:fs'
+mkdirSync('android/app/src/debug/res/values',{recursive:true})
+writeFileSync('android/app/src/debug/res/values/strings.xml',`<resources>
+  <string name="app_name">BillPay Test 0.2.2</string>
+  <string name="title_activity_main">BillPay Test 0.2.2</string>
+</resources>`)

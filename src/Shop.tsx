@@ -54,10 +54,16 @@ function Camera({scan,close}:{scan:(code:string)=>void; close:()=>void}) {
 
 export function Shop({workspace}:{workspace:string}){
   const [blocked,block]=useState(false)
-  const [currency,change]=useState<Currency>('USD')
+  const [currency,change]=useState<Currency>(()=>{
+    try{return localStorage.getItem('trading:'+workspace)==='ZWG'?'ZWG':'USD'}catch{return 'USD'}
+  })
+  function switchCurrency(next:Currency){
+    change(next)
+    try{localStorage.setItem('trading:'+workspace,next)}catch{/* in-memory selection still works */}
+  }
   return <div className="shop">
     <div className="shop-tools"><strong>Trading currency</strong><div className="currency-toggle">{currencies.map(c=><button key={c} 
-      disabled={blocked} aria-pressed={currency===c} onClick={()=>change(c)}>{c==='USD'?'USD':'ZiG'}</button>)}</div></div>
+      disabled={blocked} aria-pressed={currency===c} onClick={()=>switchCurrency(c)}>{c==='USD'?'USD':'ZiG'}</button>)}</div></div>
     <Register block={block} key={currency} workspace={workspace} currency={currency}/>
   </div>
 }
@@ -74,19 +80,30 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
   const [code,enter]=useState('')
   const [camera,show]=useState(false)
   const [cart,update]=useState<Line[]>([])
-  const [pending,retry]=useState<ReturnType<typeof json>>()
+  const [pending,retry]=useState<{options:RequestInit;trade:Trade}>()
+  const [lastCode,highlight]=useState('')
+  const writing=useRef(false)
+  const feedback=useRef<HTMLDivElement>(null)
+  const barcodeInput=useRef<HTMLInputElement>(null)
+  useEffect(()=>{
+    if(error||notice) feedback.current?.scrollIntoView({block:'nearest'})
+  },[error,notice,data])
   useEffect(()=>block(saving||!!pending||cart.length>0),[block,saving,pending,cart])
   const result=useMemo(()=>data && books(data),[data])
   const money=(n:number)=>amountText(n,currency)
   async function refresh(){
     lock(true)
     warn('')
-    try{setData(await api<Source>(url,{},workspace))}
+    try{
+      const next=await api<Source>(url,{},workspace)
+      setData(next)
+      return next
+    }
     catch(e){warn(errorText(e))}
     finally{lock(false)}
   }
   useEffect(()=>{void refresh()},[workspace,url])
-  if(!result || !data) return error?<p role="alert">{error} <button onClick={refresh}>Reload</button></p>:<p>Loading books…</p>
+  if(!result || !data) return error?<p role="alert">{notice} {error} <button onClick={refresh}>Reload</button></p>:<p>Loading books…</p>
   const {stock,metrics,journal,cashbook,balances}=result
   const revision=data.events.length+1
   const product=stock.get(code)
@@ -101,7 +118,9 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     warn('')
     enter('')
   }
-  async function send(options:RequestInit){
+  async function send(options:RequestInit,trade:Trade){
+    if(writing.current) return
+    writing.current=true
     show(false)
     lock(true)
     warn('')
@@ -109,35 +128,58 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     try{
       await api(url,options,workspace)
     }catch(e){
-      if(!(e instanceof ApiError) || e.status>=500) retry(options)
+      if(!(e instanceof ApiError) || e.status>=500) retry({options,trade})
       else retry(undefined)
       warn(errorText(e))
       lock(false)
+      writing.current=false
       return
     }
     retry(undefined)
-    update([])
+    if(trade.kind==='sale') update([])
+    search('')
     enter('')
     setData(undefined)
-    tell('Saved entry #'+revision+'.')
-    await refresh()
+    tell('Entry #'+revision+' accepted. Reload to verify before repeating it.')
+    const next=await refresh()
+    writing.current=false
+    if(!next) return
+    if(next.events[revision-1]?.payload!==JSON.stringify(trade)){
+      tell('')
+      warn('The saved entry could not be verified. Refresh before entering it again.')
+      return
+    }
+    if(trade.kind==='purchase'){
+      const saved=books(next).stock.get(trade.code)
+      highlight(trade.code)
+      tell('Added '+trade.qty+' × '+trade.name+' · '+saved?.qty+' in stock · '+currencyLabel(currency)+' · '+trade.code)
+    }else tell('Saved entry #'+revision+'.')
   }
   function save(trade:Trade){
-    void send(json({trade,revision,requestId:crypto.randomUUID()}))
+    void send(json({trade,revision,requestId:crypto.randomUUID()}),trade)
   }
-  const products=[...stock.values()]
+  function restock(value:string){
+    enter(value)
+    warn('')
+    tell('')
+    show(false)
+    barcodeInput.current?.focus()
+  }
+  const products=[...stock.values()].sort((a,b)=>Number(b.code===lastCode)-Number(a.code===lastCode))
   const visible=products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(filter.trim().toLowerCase()))
   const icons=[ShoppingCart,Package,Wallet,BookOpen,FlaskConical]
   return <>
     <div className="tabs">{tabs.map((t,i)=>{
       const Icon=icons[i]
       return <button key={t} aria-pressed={tab===t}
-        onClick={()=>{select(t);show(false);warn('');tell('')}} disabled={saving||!!pending}><Icon size={19}/>{t}</button>
+        onClick={()=>{if(t!==tab){select(t);show(false);warn('');tell('');search('');if(t!=='Buy stock')enter('')}}} disabled={saving||!!pending}><Icon size={19}/>{t}</button>
     })}</div>
     <div className="shop-tools"><h2>{tab}</h2><button className="text-button" disabled={saving||!!pending} onClick={()=>{show(false);void refresh()}}><RefreshCw size={15}/>Refresh</button></div>
+    <div className="shop-feedback" ref={feedback}>
     {error && <strong role="alert">{error}</strong>}
     {notice && <strong role="status">{notice}</strong>}
-    {pending && <button className="button primary" disabled={saving} onClick={()=>send(pending)}>Retry the same entry safely</button>}
+    </div>
+    {pending && <button className="button primary" disabled={saving} onClick={()=>send(pending.options,pending.trade)}>Retry the same entry safely</button>}
     {tab==='FDMS practice'?<Practice currency={currency}/>:tab==='Books'?<>
       <h2>All-time results · {currencyLabel(currency)}</h2>
       <div className="shop-grid">{Object.entries(metrics).map(([label,value])=><article key={label}>{label}<h2>{money(value)}</h2></article>)}</div>
@@ -155,7 +197,7 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
           if(tab==='Checkout') add(value)
           else {enter(value);show(false)}
         }}/>:<button className="button secondary" onClick={()=>show(true)}><ScanLine size={20}/>Scan with camera</button>}
-        <label>Barcode or SKU<input value={code} maxLength={64} onChange={e=>enter(e.target.value.trim())}
+        <label>Barcode or SKU<input ref={barcodeInput} placeholder={tab==='Buy stock'?'Optional · Auto-create a code':'Scan or type a code'} value={code} maxLength={64} onChange={e=>enter(e.target.value.trim())}
           onKeyDown={e=>{if(e.key==='Enter'&&tab==='Checkout'){e.preventDefault();add(code)}}}/></label>
       </>}
       {tab==='Checkout'?<>
@@ -178,23 +220,58 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
         {!!products.length && !visible.length && <p>No matching products.</p>}
         <div className="catalog">{visible.map(p=><button key={p.code} disabled={!p.qty} onClick={()=>add(p.code)}>
           <div>{p.name}<small>{p.code} · {p.qty} left</small></div><strong>{money(p.price)}</strong></button>)}</div>
-      </>:<form className="stack" key={tab+revision} onSubmit={e=>{
+      </>:<><form className="stack" key={tab+revision} noValidate onSubmit={e=>{
         e.preventDefault()
         const values=new FormData(e.currentTarget)
         const field=(key:string)=>String(values.get(key)).trim()
         const name=field('name')
-        if(tab==='Expense') save({kind:'expense',name,amount:parseAmount(field('amount'))})
-        else save({kind:'purchase',code,name,qty:Number(field('qty')),cost:parseAmount(field('cost')),price:parseAmount(field('price'))})
+        function invalid(message:string,key:string){
+          tell('')
+          warn(message)
+          const target=key==='code'?barcodeInput.current:valuesForm.querySelector<HTMLInputElement>('[name="'+key+'"]')
+          target?.focus()
+          feedback.current?.scrollIntoView({block:'nearest'})
+        }
+        const valuesForm=e.currentTarget
+        if(!name) return invalid(tab==='Expense'?'Enter an expense description.':'Enter a product name.','name')
+        if(tab==='Expense'){
+          const amount=parseAmount(field('amount'))
+          if(!(amount>0)) return invalid('Enter a positive expense amount, for example 2.50.','amount')
+          save({kind:'expense',name,amount})
+          return
+        }
+        if(code&&!/^[A-Za-z0-9._-]{1,64}$/.test(code)) return invalid('Use letters, numbers, dots, underscores or dashes for the code.','code')
+        const qty=Number(field('qty')),cost=parseAmount(field('cost')),price=parseAmount(field('price'))
+        if(!Number.isInteger(qty)||qty<1||qty>9999) return invalid('Enter 1 to 9,999 whole units.','qty')
+        if(!(cost>0)) return invalid('Enter a positive cost per unit, for example 1.25.','cost')
+        if(!(price>0)) return invalid('Enter a positive selling price, for example 2.50.','price')
+        if(qty*cost>9999999999) return invalid('Purchase total exceeds the limit. Reduce the quantity.','qty')
+        const matches=products.filter(p=>p.name.toLowerCase()===name.toLowerCase())
+        if(!code&&matches.length>1) return invalid('Several products have this name. Select the correct code from Stock on hand.','code')
+        const existing=code?product:matches[0]
+        const sku=code||existing?.code||'SKU-'+crypto.randomUUID().slice(0,12).toUpperCase()
+        save({kind:'purchase',code:sku,name:existing?.name??name,qty,cost,price})
       }}>
         {tab==='Expense'?<><label>Expense description<input required name="name" maxLength={100}/></label>
           <label>Amount paid<input required name="amount" inputMode="decimal"/></label></>:<>
+          <small>{product?product.name+' · '+product.qty+' already in stock':'No barcode? Leave it blank to create a code or restock by matching the name.'}</small>
           <label>Product name<input key={product?.code??''} name="name" required readOnly={!!product} defaultValue={product?.name} maxLength={100}/></label>
           <label>Units purchased<input name="qty" type="number" min="1" max="9999" required/></label>
           <label>Cost per unit<input name="cost" inputMode="decimal" required/></label>
           <label>Selling price per unit<input key={product?.code??''} name="price" inputMode="decimal" required defaultValue={product?(product.price/100).toFixed(2):''}/></label>
         </>}
-        <button className="button primary" disabled={tab==='Buy stock'&&!code}>Record paid {tab==='Expense'?'expense':'purchase'}</button>
-      </form>}
+        <button className="button primary" type="submit">{saving?'Saving…':tab==='Expense'?'Record paid expense':'Record paid purchase'}</button>
+      </form>
+      {tab==='Buy stock' && <div className="stack">
+        <h3>Stock on hand · {currencyLabel(currency)} · {products.length}</h3>
+        {!products.length && <p>New products will appear here and at checkout.</p>}
+        {products.length>0 && <input type="search" aria-label="Search stock" placeholder="Search name or code" value={filter} onChange={e=>search(e.target.value)}/>}
+        {!visible.length&&!!products.length&&<p>No matching stock.</p>}
+        <div className="catalog">{visible.map(p=><button key={p.code} type="button" aria-label={'Restock '+p.name+' '+p.code} onClick={()=>restock(p.code)}>
+          <div>{p.name}<small>{p.code} · {p.qty} in stock</small></div><div>{money(p.price)}<small>Restock</small></div>
+        </button>)}</div>
+      </div>}
+      </>}
     </fieldset>}
   </>
 }

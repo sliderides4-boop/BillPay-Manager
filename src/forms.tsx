@@ -165,7 +165,7 @@ export function DocumentForm({ workspace, customers, kind, close, saved }: {
             onChange={event => changeItem(item.id, 'description', event.target.value)} /></label>
           <label>Qty <span className="sr-only">for item {index + 1}</span><input type="number" min="1" max="9999" step="1" required value={item.quantity}
             onChange={event => changeItem(item.id, 'quantity', event.target.value)} /></label>
-          <label>Unit price <span className="sr-only">for item {index + 1}</span><input inputMode="decimal" required value={item.price} placeholder="0.00" pattern="[0-9]{1,7}(\.[0-9]{1,2})?"
+          <label>Unit price <span className="sr-only">for item {index + 1}</span><input inputMode="decimal" required value={item.price} placeholder="0.00" pattern="([0-9]{1,7}([.,][0-9]{1,2})?|[.,][0-9]{1,2})"
             onChange={event => changeItem(item.id, 'price', event.target.value)} /></label>
           <button className="icon-button" type="button" aria-label={`Remove item ${index + 1}`} disabled={items.length === 1}
             onClick={() => setItems(previous => previous.filter(other => other.id !== item.id))}><Trash2 size={17} /></button>
@@ -260,7 +260,7 @@ export function DocumentDetail({ workspace, initialBill, close, changed }: {
       </section>}
       {paying && <form className="stack payment-form" onSubmit={record}>
         <div className="form-grid">
-          <label>Payment amount<input name="amount" inputMode="decimal" required pattern="[0-9]{1,8}(\.[0-9]{1,2})?" placeholder="0.00" /></label>
+          <label>Payment amount<input name="amount" inputMode="decimal" required pattern="([0-9]{1,8}([.,][0-9]{1,2})?|[.,][0-9]{1,2})" placeholder="0.00" /></label>
           <label>Payment date<input name="paymentDate" type="date" required min={bill.issue_date} max={todayInHarare()} defaultValue={todayInHarare()} /></label>
         </div>
         <label>Reference<input name="reference" maxLength={150} placeholder="Optional bank or receipt reference" /></label>

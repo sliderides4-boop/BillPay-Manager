@@ -120,3 +120,8 @@ body { font-variant-numeric:tabular-nums }
 .topbar,.auth-intro,.sidebar { padding-top:calc(16px + var(--safe-top)) }
 .dock { padding-bottom:calc(7px + var(--safe-bottom)) }
 .dialog { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 32px) }
+.shop-feedback { display:grid; gap:8px; scroll-margin-block:24px 110px }
+.shop-feedback:empty { display:none }
+.shop-feedback [role=alert] { background:#fff0e9; padding:12px; border-radius:12px }
+.shop input,.shop button { scroll-margin-bottom:110px }
+.shop .stack { min-width:0; grid-template-columns:minmax(0,1fr) }
