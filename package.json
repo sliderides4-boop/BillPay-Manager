@@ -1,0 +1,36 @@
+{
+  "name": "billpay-manager",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --inspector-port 0",
+    "dev:web": "vite",
+    "db:migrate": "wrangler d1 migrations apply billpay-local --local",
+    "build": "tsc --noEmit && vite build",
+    "test": "npm run build && node --test --test-concurrency=1 tests/api.test.mjs",
+    "test:browser": "npm run build && node --test tests/browser.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "hono": "^4.13.28",
+    "lucide-react": "^1.96.0",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}
