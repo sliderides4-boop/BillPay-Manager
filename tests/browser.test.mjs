@@ -27,7 +27,36 @@ test('owner can bill a customer and record a payment on mobile', { timeout: 80_0
     await page.getByRole('heading', { name, exact: true }).waitFor()
   }
 
+  if(process.env.BILLPAY_DEVICE) await page.addInitScript(()=>{delete window.BarcodeDetector})
   await page.goto(url)
+  if(process.env.BILLPAY_DEVICE){
+    await button('Create an account').waitFor()
+    // Exercise the bundled Android fallback on an empty frame, then UPC-A 123456789012.
+    const scan=await page.evaluate(async()=>{
+ const v=document.createElement('video'), canvas=document.createElement('canvas')
+ canvas.width=480;canvas.height=240
+ const ctx=canvas.getContext('2d')
+ const reader=new window.BarcodeDetector()
+ v.srcObject=canvas.captureStream(25)
+ v.muted=true
+ ctx.fillStyle='white';ctx.fillRect(0,0,480,240)
+ await v.play()
+ async function detect(){
+   await new Promise(resolve=>setTimeout(resolve,220))
+   try{return await reader.detect(v)}catch(e){return [e.name,e.constructor.kind,e.message]}
+ }
+ const blank=await detect()
+ const L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011']
+ const R=L.map(s=>s.replace(/[01]/g,c=>1-c))
+ const bits='101'+[1,2,3,4,5,6].map(n=>L[n]).join('')+'01010'+[7,8,9,0,1,2].map(n=>R[n]).join('')+'101'
+ ctx.fillStyle='black'
+ for(let i=0;i<bits.length;i++)if(bits[i]==='1') ctx.fillRect(50+i*4,20,4,200)
+ const code=await detect()
+ v.srcObject.getTracks().forEach(track=>track.stop())
+ return {blank,code}
+})
+    assert.deepEqual(scan,{blank:[],code:[{rawValue:'123456789012'}]})
+  }
   await button('Create an account').click()
   await page.getByLabel('Full name').fill('Mudiwa Test')
   await page.getByLabel('Business name').fill('Harare Test Studio')

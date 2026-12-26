@@ -21,4 +21,4 @@ cd android
 bash gradlew assembleDebug bundleRelease
 ```
 
-The Android project is generated from pinned Capacitor packages. For subsequent web changes rebuild the bundle then run npx cap sync android inside mobile. Test camera permission denial, repeat scans, cold restart, PDF sharing and device navigation on hardware before distribution. The browser suite exercises local storage and simulated camera frames only.
+The Android project is generated from pinned Capacitor packages. For subsequent web changes rebuild the bundle then run npx cap sync android inside mobile. Test camera permission denial, repeat scans, cold restart, PDF sharing and device navigation on hardware before distribution. The browser suite exercises local storage and generated barcode frames. It does not operate a physical phone camera.

@@ -21,7 +21,7 @@ if(!window.BarcodeDetector){
       const reader=await this.reader
       try{return [{rawValue:reader.decode(video).getText()}]}
       catch(error){
-        if(['NotFoundException','ChecksumException','FormatException'].includes(error.name)) return []
+        if(['NotFoundException','ChecksumException','FormatException'].includes(error.getKind?.() ?? error.name)) return []
         throw error
       }
     }
