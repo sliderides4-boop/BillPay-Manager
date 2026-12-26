@@ -1,5 +1,7 @@
 # BillPay Manager
 
+[Cloudflare D1 setup for Android sync](cloud/d1/README.md)
+
 See [Android test builds](mobile/README.md) for setup and storage limits and [POS and accounting](docs/zimbabwe-business-edition.md) for the trading workflow.
 
 A local billing workspace for Zimbabwean small businesses. Manage customers, issue internal invoices and quotations, download document PDFs and record payments received outside the app. Reports keep USD and ZiG (ZWG) totals separate.

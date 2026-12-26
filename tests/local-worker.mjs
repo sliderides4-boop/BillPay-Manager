@@ -11,7 +11,8 @@ const wrangler = join('node_modules', 'wrangler', 'bin', 'wrangler.js')
 const execute = promisify(execFile)
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' }
 
-export async function localWorker(t) {
+export async function localWorker(t, sync) {
+  const config=sync?['--config','cloud/d1/wrangler.json']:[]
   const directory = await mkdtemp(join(tmpdir(), 'billpay-tests-'))
   let processHandle
   t.after(async () => {
@@ -23,7 +24,7 @@ export async function localWorker(t) {
     await rm(directory, { recursive: true, force: true })
   })
 
-  await execute(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'billpay-local',
+  await execute(process.execPath, [wrangler, 'd1', 'migrations', 'apply', sync?'SYNC':'billpay-local', ...config,
     '--local', '--persist-to', directory], { env })
 
   const socket = createServer().listen(0, '127.0.0.1')
@@ -31,7 +32,7 @@ export async function localWorker(t) {
   const { port } = socket.address()
   await new Promise((resolve, reject) => socket.close(error => error ? reject(error) : resolve()))
   const url = `http://127.0.0.1:${port}`
-  processHandle = spawn(process.execPath, [wrangler, 'dev', '--local', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0',
+  processHandle = spawn(process.execPath, [wrangler, 'dev', ...config, ...(sync?['--var','BILLPAY_NAME:'+sync.name,'--var','BILLPAY_TOKEN:'+sync.key]:[]), '--local', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0',
     '--persist-to', directory], { env })
   let log = ''
   processHandle.stdout.on('data', chunk => { log += chunk })
@@ -39,7 +40,10 @@ export async function localWorker(t) {
 
   for (let attempt = 0; attempt < 100; attempt++) {
     if (processHandle.exitCode !== null) break
-    const response = await fetch(url + '/api/health', { signal: AbortSignal.timeout(500) }).catch(() => null)
+    const response = await fetch(url + (sync?'/billpay/v1/head':'/api/health'), {
+      signal: AbortSignal.timeout(500),
+      ...(sync?{method:'POST',headers:{Authorization:'Bearer '+sync.key,'Content-Type':'application/json'},body:JSON.stringify({name:sync.name})}:{})
+    }).catch(() => null)
     if (response?.ok) return url
     await delay(150)
   }

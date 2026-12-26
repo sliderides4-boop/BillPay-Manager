@@ -1,3 +1,4 @@
+import {localWorker} from './local-worker.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,randomBytes,verify,createHash} from 'node:crypto'
@@ -58,11 +59,15 @@ test('sandbox lifecycle signs receipt and day and stops on uncertain delivery',a
   db.close()
 })
 
-test('two local devices exchange isolated records via the HTTP server and reject concurrent edits',async t=>{
+for(const backend of ['Node','D1']) test(backend+' exchanges isolated records and rejects concurrent edits',async t=>{
+  let base
+  if(backend==='D1') base=await localWorker(t,{name,key})
+  else {
   const server=service({BILLPAY_TOKEN:key,BILLPAY_NAME:name,BILLPAY_DB:':memory:'})
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   t.after(()=>server.close())
-  const base='http://127.0.0.1:'+server.address().port
+  base='http://127.0.0.1:'+server.address().port
+  }
   const original=globalThis.fetch
   t.after(()=>{globalThis.fetch=original})
   globalThis.fetch=(url,options)=>original(url.replace('https://sync.example.test',base),options)
@@ -102,4 +107,27 @@ test('two local devices exchange isolated records via the HTTP server and reject
   bad.documents[0].paid=99
   assert.throws(()=>importRecords(b.db,'b',bad))
   assert.equal(exportRecords(b.db,'b').documents[0].paid,30)
+  if(backend==='D1'){
+    async function call(action,data){
+      return original(base+'/billpay/v1/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({name,...data})})
+    }
+    assert.equal((await call('head',{name:'Other'})).status,403)
+    assert.equal((await call('submit',{})).status,503)
+    const {version}=await (await call('head',{})).json()
+    const records=exportRecords(a.db,'a')
+    const race=await Promise.all(['A','B'].map(label=>{
+      const next=structuredClone(records)
+      next.customers[0].name=label
+      return call('push',{version,records:next})
+    }))
+    assert.deepEqual(race.map(r=>r.status).sort(),[200,409])
+    const winner=await race.find(r=>r.ok).json()
+    assert.equal((await call('pull',{version})).status,409)
+    records.customers[0].address='测试'.repeat(90000)
+    const uploaded=await call('push',{version:winner.version,records})
+    assert.equal(uploaded.status,200)
+    const result=await call('pull',{version:(await uploaded.json()).version})
+    assert.equal(result.status,200)
+    assert.deepEqual((await result.json()).records,records)
+  }
 })
