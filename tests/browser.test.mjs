@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { chromium } from 'playwright'
+import { localWorker } from './local-worker.mjs'
+
+test('owner can bill a customer and record a payment on mobile', { timeout: 80_000 }, async t => {
+  const url = await localWorker(t)
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 2 })
+  page.setDefaultTimeout(10_000)
+  const problems = []
+  page.on('pageerror', error => problems.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.text().includes('401')) problems.push(message.text())
+  })
+  const button = name => page.getByRole('button', { name, exact: true })
+  async function navigate(name) {
+    await button('Open navigation').click()
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name, exact: true }).click()
+    await page.getByRole('heading', { name, exact: true }).waitFor()
+  }
+
+  await page.goto(url)
+  await button('Create an account').click()
+  await page.getByLabel('Full name').fill('Mudiwa Test')
+  await page.getByLabel('Business name').fill('Harare Test Studio')
+  await page.getByLabel('Email address').fill('mudiwa@example.test')
+  await page.getByLabel('Password', { exact: false }).fill('synthetic-browser-password')
+  await button('Create account').click()
+  await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'No documents yet' }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+
+  await button('Add a customer').click()
+  await page.getByLabel('Customer name').fill('Demo Client')
+  await page.getByLabel('Billing address').fill('123 Test Street')
+  await button('Save customer').click()
+  await page.getByText('Demo Client saved.', { exact: true }).waitFor()
+  await button('New invoice').click()
+  await page.getByLabel('Customer', { exact: true }).selectOption({ label: 'Demo Client' })
+  await page.getByLabel('Currency', { exact: true }).selectOption('ZWG')
+  await page.getByLabel('Description for item 1').fill('Design consultation')
+  await page.getByLabel('Qty for item 1').fill('2')
+  await page.getByLabel('Unit price for item 1').fill('50.25')
+  assert.equal(await page.getByLabel('Apply VAT at 15.5%').isChecked(), false)
+  await button('Issue invoice').click()
+  await page.getByRole('heading', { name: 'Invoice INV-0001' }).waitFor()
+
+  const download = page.waitForEvent('download')
+  await button('Download PDF').click()
+  const pdf = await download
+  assert.equal(pdf.suggestedFilename(), 'INV-0001.pdf')
+  assert.equal(await pdf.failure(), null)
+  await button('Record payment').click()
+  await page.getByLabel('Payment amount').fill('40.25')
+  await page.getByLabel('Reference').fill('Manual payment test')
+  await button('Save payment').click()
+  await page.getByText('Manual payment test', { exact: true }).waitFor()
+  await page.getByRole('dialog').getByText('ZiG 60.25', { exact: true }).waitFor()
+  await button('Close dialog').click()
+  await navigate('Reports')
+  await page.getByText('ZiG 60.25', { exact: true }).waitFor()
+
+  await button('Open navigation').click()
+  await button('Add business').click()
+  await page.getByLabel('Business name').fill('Bulawayo Test Services')
+  await button('Create business').click()
+  await page.getByRole('heading', { name: 'No documents yet' }).waitFor()
+  await page.reload()
+  await page.getByRole('heading', { name: 'No documents yet' }).waitFor()
+  await button('Open navigation').click()
+  await page.getByRole('combobox', { name: 'Business workspace' }).selectOption({ label: 'Harare Test Studio' })
+  await page.getByRole('button', { name: /INV-0001 Demo Client/ }).waitFor()
+  await button('Open navigation').click()
+  await button('Sign out').click()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
+  assert.deepEqual(problems, [])
+})
