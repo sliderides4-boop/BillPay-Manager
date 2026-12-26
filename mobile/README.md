@@ -1,8 +1,8 @@
-# BillPay Manager for Android 0.2.0
+# BillPay Manager for Android 0.2.1
 
 This is a single-device test build for sample data. It installs as zw.co.ikmsoftwares.billpay. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
 
-Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. There is no web synchronization, backup, encryption layer for the database, live payment processing or ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
+Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. Manual [cloud synchronization and ZIMRA sandbox](../cloud/README.md) require a separately configured server. There is no automatic backup, database encryption layer, live payment processing or production ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
 
 ## Build
 

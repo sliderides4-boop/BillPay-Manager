@@ -71,3 +71,17 @@ async function request(path,options){
 export function localRequest(path,options){
   return navigator.locks.request('billpay-device-db',()=>request(path,options))
 }
+
+export async function connect(options){
+  return navigator.locks.request('billpay-device-db',async()=>{
+    const {exchange}=await import('./cloud')
+    const SQL=await sqlite
+    const db=new SQL.Database(await snapshot())
+    try{
+      db.run('PRAGMA foreign_keys=ON')
+      const result=await exchange(db,sessionStorage.getItem('session')||'',options)
+      if(options.command==='sync') await snapshot(db.export())
+      return result
+    }finally{db.close()}
+  })
+}

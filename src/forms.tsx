@@ -45,7 +45,7 @@ export function Auth({ onAuth }: { onAuth: (profile: Profile) => void }) {
       <div className="auth-form">
         <h2>{register ? 'Create your account' : 'Welcome back'}</h2>
         <p>{register ? 'Set up your first business workspace.' : 'Sign in to your business workspace.'}</p>
-        {import.meta.env.MODE==='android' && <p className="device-note">Test build · Records stay on this device. Use sample data only.</p>}
+        {import.meta.env.MODE==='android' && <p className="device-note">Test build · Records stay on this device until you sync. Use sample data only.</p>}
         <form className="stack" onSubmit={submit}>
           {register && <><label>Full name<input name="name" required maxLength={90} autoComplete="name" /></label>
             <label>Business name<input name="businessName" required maxLength={120} autoComplete="organization" /></label></>}

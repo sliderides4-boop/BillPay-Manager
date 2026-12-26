@@ -1,4 +1,4 @@
-declare global { interface Window { billpayDevice?: { request:(path:string, options:RequestInit)=>Promise<Response>; share?:(response:Response,filename:string)=>Promise<void> } } }
+declare global { interface Window { billpayDevice?: { connect?:(options:Record<string,string>)=>Promise<string>; request:(path:string, options:RequestInit)=>Promise<Response>; share?:(response:Response,filename:string)=>Promise<void> } } }
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
 }

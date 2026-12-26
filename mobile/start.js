@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
-import { localRequest } from './database'
+import { localRequest, connect } from './database'
 
-window.billpayDevice={request:localRequest}
+window.billpayDevice={request:localRequest,connect}
 if(Capacitor.isNativePlatform()){
   window.billpayDevice.share=async (response,filename)=>{
     const {Filesystem,Directory}=await import('@capacitor/filesystem')

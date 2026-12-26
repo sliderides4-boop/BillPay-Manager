@@ -15,8 +15,8 @@ patch(root+'AndroidManifest.xml',[
   ['<!-- Permissions -->','<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />']
 ])
 patch('android/app/build.gradle',[
-  ['versionCode 1','versionCode 200'],
-  ['versionName "1.0"','versionName "0.2.0"']
+  ['versionCode 1','versionCode 201'],
+  ['versionName "1.0"','versionName "0.2.1"']
 ])
 patch(root+'res/values/styles.xml',[
   ['<item name="android:background">@drawable/splash</item>',`<item name="windowSplashScreenBackground">#0B233E</item>

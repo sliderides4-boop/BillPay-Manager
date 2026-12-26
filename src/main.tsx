@@ -1,8 +1,9 @@
+import { Connections } from './Connections'
 import { Shop } from './Shop'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ShoppingBag, ScanLine, ContactRound, ArrowRight, BarChart3, Building2, ChevronDown, CircleDollarSign, ClipboardList, FileText,
+  Cloud, ShoppingBag, ScanLine, ContactRound, ArrowRight, BarChart3, Building2, ChevronDown, CircleDollarSign, ClipboardList, FileText,
   LayoutDashboard, LogOut, Menu, Plus, ReceiptText, Users, WalletCards, X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -15,7 +16,7 @@ import type { Bill, Business, Currency, Customer, Kind, Profile } from './domain
 import './styles.css'
 import './design.css'
 
-type View = 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop'
+type View = 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop' | 'connections'
 type ModalState = { type: 'customer'; customer?: Customer; next?: Kind } | { type: 'business' }
   | { type: 'document'; kind: Kind } | { type: 'detail'; bill: Bill }
 
@@ -34,6 +35,7 @@ const viewCopy: Record<View, [string, string]> = {
   quotations: ['Quotations', 'Prepare pricing and validity dates for your customers.'],
   customers: ['Customers', 'Manage the billing details you use on your documents.'],
   reports: ['Reports', 'Review your all-time invoice totals by currency.'],
+  connections: ['Cloud & ZIMRA', 'Sync this business and manage the test device.'],
   shop: ['POS & books', 'Internal records · Stock and books are separate for each currency.'],
 }
 
@@ -184,6 +186,8 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         {navigation.map(({ view: name, name: text, icon: Icon }) => <button key={name} type="button"
           onClick={() => go(name)} className={view === name ? 'nav-link active' : 'nav-link'}
           aria-current={view === name ? 'page' : undefined}><Icon size={19} /> {text}</button>)}
+        {window.billpayDevice?.connect && <button type="button" className={view==='connections'?'nav-link active':'nav-link'}
+          onClick={()=>go('connections')}><Cloud size={19}/> Cloud &amp; ZIMRA</button>}
       </nav>
       <div className="sidebar-profile">
         <span className="profile-avatar">{profile.name.charAt(0).toUpperCase()}</span>
@@ -197,7 +201,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <div className="breadcrumb"><button className="icon-button menu-toggle" type="button" aria-expanded={menu}
           aria-label={menu ? 'Close navigation' : 'Open navigation'} onClick={() => setMenu(!menu)}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
           <Building2 size={17} /><span>{business.name}</span><span className="breadcrumb-slash">/</span><strong>{title}</strong></div>
-        <span className="topbar-label"><i /> {import.meta.env.MODE==="android"?"On device":"Internal billing"}</span>
+        <span className="topbar-label"><i /> {import.meta.env.MODE==="android"?"Local first":"Internal billing"}</span>
       </header>
       <main className="content">
         <div className="page-heading">
@@ -212,6 +216,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <ErrorMessage message={error} />
         <Success message={success} />
         {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
+        {view === 'connections' && <Connections workspace={workspace} bills={bills} refresh={()=>void refresh()}/>}
         {view === 'shop' && <Shop key={workspace} workspace={workspace} />}
         {view === 'overview' && <>
           <section className="balance" aria-label="All-time invoice activity">
