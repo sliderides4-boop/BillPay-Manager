@@ -1,10 +1,16 @@
+import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { localWorker } from './local-worker.mjs'
 
 test('owner can bill a customer and record a payment on mobile', { timeout: 80_000 }, async t => {
-  const url = await localWorker(t)
+  let url
+  if(process.env.BILLPAY_DEVICE){
+    const server=await preview({configFile:'mobile/vite.config.js',preview:{host:'127.0.0.1',port:4173}})
+    t.after(()=>server.close())
+    url=server.resolvedUrls.local[0]
+  }else url=await localWorker(t)
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 2 })
@@ -32,6 +38,10 @@ test('owner can bill a customer and record a payment on mobile', { timeout: 80_0
   await page.getByRole('heading', { name: 'No documents yet' }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
 
+  for (const width of [320,360,412,1280,390]){
+    await page.setViewportSize({width,height:844})
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+  }
   await button('Add a customer').click()
   await page.getByLabel('Customer name').fill('Demo Client')
   await page.getByLabel('Billing address').fill('123 Test Street')

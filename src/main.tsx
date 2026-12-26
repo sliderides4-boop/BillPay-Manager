@@ -2,7 +2,7 @@ import { Shop } from './Shop'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight, BarChart3, Building2, ChevronDown, CircleDollarSign, ClipboardList, FileText,
+  ShoppingBag, ScanLine, ContactRound, ArrowRight, BarChart3, Building2, ChevronDown, CircleDollarSign, ClipboardList, FileText,
   LayoutDashboard, LogOut, Menu, Plus, ReceiptText, Users, WalletCards, X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -13,6 +13,7 @@ import { Auth, BusinessForm, CustomerForm, DocumentDetail, DocumentForm } from '
 import { amountText, currencies, currencyLabel, documentNumber } from './domain'
 import type { Bill, Business, Currency, Customer, Kind, Profile } from './domain'
 import './styles.css'
+import './design.css'
 
 type View = 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop'
 type ModalState = { type: 'customer'; customer?: Customer; next?: Kind } | { type: 'business' }
@@ -163,6 +164,8 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
 
   const [title, description] = viewCopy[view]
   const overviewReport = reports.find(report => report.currency === currency)
+  const billed = overviewReport?.billed ?? 0
+  const collected = billed ? Math.round(100 * (overviewReport?.received ?? 0) / billed) : 0
   const shortName = profile.name.trim().split(/\s+/)[0]
   const initial = business.name.trim()[0]?.toUpperCase()
 
@@ -194,11 +197,14 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <div className="breadcrumb"><button className="icon-button menu-toggle" type="button" aria-expanded={menu}
           aria-label={menu ? 'Close navigation' : 'Open navigation'} onClick={() => setMenu(!menu)}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
           <Building2 size={17} /><span>{business.name}</span><span className="breadcrumb-slash">/</span><strong>{title}</strong></div>
-        <span className="topbar-label"><i /> Internal billing</span>
+        <span className="topbar-label"><i /> {import.meta.env.MODE==="android"?"On device":"Internal billing"}</span>
       </header>
       <main className="content">
         <div className="page-heading">
-          <div><h1>{title}</h1><p>{description}</p></div>
+          <div><h1>{title}</h1><p>{view==='overview' ? 'Welcome back, '+shortName+'.' : description}</p></div>
+          {view==='overview' && <div className="currency-toggle" role="group" aria-label="Snapshot currency">
+            {currencies.map(code=><button key={code} aria-pressed={currency===code} onClick={()=>setCurrency(code)}>{code==='USD'?'USD':'ZiG'}</button>)}
+          </div>}
           {view === 'customers' && <button className="button primary" onClick={() => setModal({ type: 'customer' })}><Plus size={18} /> Add customer</button>}
           {view === 'invoices' && <button className="button primary" disabled={busy} onClick={() => issue('invoice')}><Plus size={18} /> New invoice</button>}
           {view === 'quotations' && <button className="button primary" disabled={busy} onClick={() => issue('quote')}><Plus size={18} /> New quotation</button>}
@@ -208,27 +214,33 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
         {view === 'shop' && <Shop key={workspace} workspace={workspace} />}
         {view === 'overview' && <>
-          <section className="hero">
-            <div className="hero-copy">
-              <span className="hero-label">BILLING WORKSPACE</span>
-              <h2>Welcome, {shortName}.</h2>
-              <p>Issue an invoice, create a quotation or record a payment from your workspace.</p>
-              <div className="hero-actions">
-                <button className="button hero-primary" disabled={busy} onClick={() => issue('invoice')}><Plus size={18} /> New invoice</button>
-                <button className="button hero-secondary" disabled={busy} onClick={() => issue('quote')}>New quotation <ArrowRight size={16} /></button>
+          <section className="balance" aria-label="All-time invoice activity">
+            <svg className="waves" viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
+              {Array.from({length:18},(_,i)=><path key={i} d={`M 0 ${135+i*7} C 250 ${300+i*4} 360 ${-60+i*6} 625 ${50+i*9}`} />)}
+            </svg>
+            <div className="balance-top">
+              <div><p>Outstanding invoices</p>
+                <h2>{busy?'…':amountText(overviewReport?.outstanding??0,currency)}</h2>
+                <small>All time · {overviewReport?.invoices??0} {overviewReport?.invoices===1?'invoice':'invoices'}</small></div>
+              <div className="collection">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle cx="50" cy="50" r="45" />
+                  <circle cx="50" cy="50" r="45" pathLength="100" strokeDasharray={collected+' 100'} transform="rotate(-90 50 50)" />
+                </svg>
+                <strong>{billed?collected+'%':'—'}</strong><span>Collected</span>
               </div>
             </div>
-            <div className="hero-art" aria-hidden="true"><div className="art-ring" /><div className="art-paper"><ReceiptText size={34} />
-              <i /><i /><i /><span><CircleDollarSign size={22} /></span></div></div>
-          </section>
-          <section className="snapshot">
-            <div className="section-heading"><div><h2>Billing snapshot</h2><p>All-time invoice activity</p></div>
-              <div className="currency-toggle" role="group" aria-label="Snapshot currency">
-                {currencies.map(code => <button key={code} aria-pressed={currency === code} onClick={() => setCurrency(code)}>{code === 'ZWG' ? 'ZiG' : code}</button>)}
-              </div>
+            <div className="balance-foot">
+              <div>Invoiced<strong>{busy?'…':amountText(billed,currency)}</strong></div>
+              <div>Received<strong>{busy?'…':amountText(overviewReport?.received??0,currency)}</strong></div>
             </div>
-            <Metrics currency={currency} data={overviewReport} busy={busy} />
           </section>
+          <div className="actions" aria-label="Quick actions">
+            <button onClick={()=>go('shop')}><span><ScanLine/></span>New sale</button>
+            <button disabled={busy} onClick={()=>issue('invoice')}><span><ReceiptText/></span>New invoice</button>
+            <button disabled={busy} onClick={()=>issue('quote')}><span><ClipboardList/></span>New quotation</button>
+            <button onClick={()=>setModal({type:'customer'})}><span><ContactRound/></span>Add customer</button>
+          </div>
           <section className="surface">
             <div className="section-heading inset"><div><h2>Recent documents</h2><p>Latest invoices and quotations</p></div>
               <button className="text-button" onClick={() => go('invoices')}>View invoices <ArrowRight size={16} /></button></div>
@@ -267,6 +279,12 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <footer className="content-footer"><span>BillPay Manager</span><span>Internal billing records · Non-fiscal documents</span></footer>
       </main>
     </div>
+    <nav className="dock" aria-label="Quick navigation">
+      {([{id:'overview',label:'Home',Icon:LayoutDashboard},{id:'shop',label:'POS',Icon:ShoppingBag},
+         {id:'invoices',label:'Invoices',Icon:ReceiptText},{id:'customers',label:'Customers',Icon:Users},
+         {id:'reports',label:'Reports',Icon:BarChart3}] as const).map(({id,label,Icon})=>
+        <button key={id} aria-current={view===id?'page':undefined} onClick={()=>go(id)}><Icon size={21}/>{label}</button>)}
+    </nav>
     {modal?.type === 'business' && <BusinessForm close={() => setModal(null)} saved={addBusiness} />}
     {modal?.type === 'customer' && <CustomerForm workspace={workspace} customer={modal.customer}
       close={() => setModal(null)} saved={customer => customerSaved(customer, modal.next)} />}

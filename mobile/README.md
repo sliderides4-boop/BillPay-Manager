@@ -1,0 +1,24 @@
+# BillPay Manager for Android 0.2.0
+
+This is a single-device test build for sample data. It installs as zw.co.ikmsoftwares.billpay. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
+
+Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. There is no web synchronization, backup, encryption layer for the database, live payment processing or ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
+
+## Build
+
+Use Node 24, JDK 21 and Android SDK 36. Start from a clean checkout with no generated mobile/android directory. From the repository root run
+
+```sh
+npm ci
+npm ci --prefix mobile
+npx vite build --mode android --config mobile/vite.config.js
+npx playwright install chromium
+BILLPAY_DEVICE=1 node --test tests/browser.test.mjs
+cd mobile
+npx cap add android
+node prepare.mjs
+cd android
+bash gradlew assembleDebug bundleRelease
+```
+
+The Android project is generated from pinned Capacitor packages. For subsequent web changes rebuild the bundle then run npx cap sync android inside mobile. Test camera permission denial, repeat scans, cold restart, PDF sharing and device navigation on hardware before distribution. The browser suite exercises local storage and simulated camera frames only.

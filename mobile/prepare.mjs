@@ -1,0 +1,31 @@
+import {readFileSync,writeFileSync} from 'node:fs'
+const root='android/app/src/main/'
+function patch(file,changes){
+  let content=readFileSync(file,'utf8')
+  for(const [before,after] of changes){
+    if(!content.includes(before)) throw Error('Unexpected Capacitor template in '+file)
+    content=content.replace(before,after)
+  }
+  writeFileSync(file,content)
+}
+patch(root+'AndroidManifest.xml',[
+  ['android:allowBackup="true"','android:allowBackup="false" android:usesCleartextTraffic="false"'],
+  ['@mipmap/ic_launcher_round','@drawable/billpay'],
+  ['@mipmap/ic_launcher','@drawable/billpay'],
+  ['<!-- Permissions -->','<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />']
+])
+patch('android/app/build.gradle',[
+  ['versionCode 1','versionCode 200'],
+  ['versionName "1.0"','versionName "0.2.0"']
+])
+patch(root+'res/values/styles.xml',[
+  ['<item name="android:background">@drawable/splash</item>',`<item name="windowSplashScreenBackground">#0B233E</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/billpay</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>`]
+])
+writeFileSync(root+'res/drawable/billpay.xml',`<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#0B233E" android:pathData="M0,0h108v108H0z"/>
+  <path android:fillColor="#67EBCC" android:pathData="M31,28H77V80L69,75L61,80L54,75L47,80L39,75L31,80z"/>
+  <path android:fillColor="#0B233E" android:pathData="M40,39h28v5H40zM40,50h18v5H40zM40,61h24v5H40z"/>
+</vector>`)

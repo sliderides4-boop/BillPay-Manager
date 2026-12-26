@@ -1,3 +1,4 @@
+import { ScanLine, RefreshCw, Minus, Plus, Package, ShoppingCart, Wallet, BookOpen, FlaskConical } from 'lucide-react'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { initialDevice, simulate, type Action } from './simulation'
 import { api, json, errorText, ApiError } from './api'
@@ -55,8 +56,8 @@ export function Shop({workspace}:{workspace:string}){
   const [blocked,block]=useState(false)
   const [currency,change]=useState<Currency>('USD')
   return <div className="shop">
-    <div className="shop-row">{currencies.map(c=><button key={c} className={'button '+(currency===c?'primary':'secondary')}
-      disabled={blocked} aria-pressed={currency===c} onClick={()=>change(c)}>{currencyLabel(c)}</button>)}</div>
+    <div className="shop-tools"><strong>Trading currency</strong><div className="currency-toggle">{currencies.map(c=><button key={c} 
+      disabled={blocked} aria-pressed={currency===c} onClick={()=>change(c)}>{c==='USD'?'USD':'ZiG'}</button>)}</div></div>
     <Register block={block} key={currency} workspace={workspace} currency={currency}/>
   </div>
 }
@@ -69,6 +70,7 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
   const [notice,tell]=useState('')
   const [saving,lock]=useState(false)
   const [tab,select]=useState<typeof tabs[number]>('Checkout')
+  const [filter,search]=useState('')
   const [code,enter]=useState('')
   const [camera,show]=useState(false)
   const [cart,update]=useState<Line[]>([])
@@ -124,10 +126,15 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     void send(json({trade,revision,requestId:crypto.randomUUID()}))
   }
   const products=[...stock.values()]
+  const visible=products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(filter.trim().toLowerCase()))
+  const icons=[ShoppingCart,Package,Wallet,BookOpen,FlaskConical]
   return <>
-    <div className="shop-row">{tabs.map(t=><button key={t} className={'button '+(tab===t?'primary':'secondary')}
-      onClick={()=>{select(t);show(false);warn('');tell('')}} disabled={saving||!!pending}>{t}</button>)}
-      <button className="text-button" disabled={saving||!!pending} onClick={()=>{show(false);void refresh()}}>Refresh</button></div>
+    <div className="tabs">{tabs.map((t,i)=>{
+      const Icon=icons[i]
+      return <button key={t} aria-pressed={tab===t}
+        onClick={()=>{select(t);show(false);warn('');tell('')}} disabled={saving||!!pending}><Icon size={19}/>{t}</button>
+    })}</div>
+    <div className="shop-tools"><h2>{tab}</h2><button className="text-button" disabled={saving||!!pending} onClick={()=>{show(false);void refresh()}}><RefreshCw size={15}/>Refresh</button></div>
     {error && <strong role="alert">{error}</strong>}
     {notice && <strong role="status">{notice}</strong>}
     {pending && <button className="button primary" disabled={saving} onClick={()=>send(pending)}>Retry the same entry safely</button>}
@@ -135,32 +142,42 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
       <h2>All-time results · {currencyLabel(currency)}</h2>
       <div className="shop-grid">{Object.entries(metrics).map(([label,value])=><article key={label}>{label}<h2>{money(value)}</h2></article>)}</div>
       <p>Profit uses recorded expenses and checkout costs only. Standard invoices have no item costs. Funds combine all payment methods and exclude opening balances.</p>
-      <section><h2>Goods sold</h2>{products.map(p=><p key={p.code}>{p.name} · {p.sold} {p.sold===1?'unit':'units'} · {money(p.revenue)} sales · {money(p.revenue-p.cost)} gross profit</p>)}</section>
-      <section><h2>Trial balance</h2>{[...balances].map(([account,value])=><p key={account}>{account} · {money(Math.abs(value))} {value<0?'Cr':'Dr'}</p>)}</section>
-      {['Cashbook','Journal'].map((title,i)=><section key={title}><h2>{title}</h2>
+      <section><h2>Goods sold</h2>{!products.length && <p>No products recorded yet.</p>}{products.map(p=><p key={p.code}>{p.name} · {p.sold} {p.sold===1?'unit':'units'} · {money(p.revenue)} sales · {money(p.revenue-p.cost)} gross profit</p>)}</section>
+      <details><summary>Trial balance</summary>{[...balances].map(([account,value])=><p key={account}>{account} · {money(Math.abs(value))} {value<0?'Cr':'Dr'}</p>)}</details>
+      {['Cashbook','Journal'].map((title,i)=><details key={title}><summary>{title}</summary>{!(i?journal:cashbook).length && <p>No entries yet.</p>}
         {[...(i?journal:cashbook)].reverse().map((j,k)=><article key={k}>
           <small>{j.day} · {j.note}</small>
           <div>{i?'Dr '+j.debit+' / Cr '+j.credit:j.debit==='Funds'?'Received':'Paid out'} · <strong>{money(j.amount)}</strong></div>
-        </article>)}</section>)}
+        </article>)}</details>)}
     </>:<fieldset disabled={saving||!!pending} className="stack">
       {tab!=='Expense' && <>
         {camera?<Camera close={()=>show(false)} scan={value=>{
           if(tab==='Checkout') add(value)
           else {enter(value);show(false)}
-        }}/>:<button className="button secondary" onClick={()=>show(true)}>Scan with camera</button>}
+        }}/>:<button className="button secondary" onClick={()=>show(true)}><ScanLine size={20}/>Scan with camera</button>}
         <label>Barcode or SKU<input value={code} maxLength={64} onChange={e=>enter(e.target.value.trim())}
           onKeyDown={e=>{if(e.key==='Enter'&&tab==='Checkout'){e.preventDefault();add(code)}}}/></label>
       </>}
       {tab==='Checkout'?<>
         <button className="button secondary" disabled={!code} onClick={()=>add(code)}>Add to cart</button>
-        {cart.map(l=><div key={l.code} className="shop-row">{stock.get(l.code)?.name} × {l.qty} · {money(l.qty*(stock.get(l.code)?.price??0))}
-          <button className="text-button" onClick={()=>update(cart.filter(x=>x!==l))}>Remove</button></div>)}
-        <p>Internal sale only · No VAT or fiscal receipt. Record funds already received. Do not invoice this sale again.</p>
-        <button className="button primary" disabled={!cart.length} onClick={()=>save({kind:'sale',lines:cart})}>Record sale · {money(total)}</button>
-        <h2>In stock</h2>
-        {!products.length && <p>Use Buy stock to register your first product.</p>}
-        {products.map(p=><button key={p.code} className="button secondary" disabled={!p.qty} onClick={()=>add(p.code)}>
-          {p.name} · {p.code} · {p.qty} left · {money(p.price)}</button>)}
+        <div className="basket">
+          <h3>Current sale</h3>
+          {!cart.length && <p>Scan a code or choose an item below.</p>}
+          {cart.map(l=><div key={l.code} className="sale-line">
+            <div><strong>{stock.get(l.code)?.name}</strong><small>{money(l.qty*(stock.get(l.code)?.price??0))}</small></div>
+            <button type="button" aria-label={'Subtract '+l.code} onClick={()=>update(cart.map(x=>x===l?{...l,qty:l.qty-1}:x).filter(x=>x.qty))}><Minus size={16}/></button>
+            <strong>{l.qty}</strong>
+            <button type="button" aria-label={'Add '+l.code} onClick={()=>add(l.code)}><Plus size={16}/></button>
+          </div>)}
+          <button className="button primary" disabled={!cart.length} onClick={()=>save({kind:'sale',lines:cart})}>Record sale · {money(total)}</button>
+          <p>Paid sales only · No VAT or fiscal receipt. Don’t invoice the same sale again.</p>
+        </div>
+        <h3>Products · {products.length}</h3>
+        {!products.length?<p>Use Buy stock to register your first product.</p>:
+          <input type="search" aria-label="Find product" placeholder="Search by product or code" value={filter} onChange={e=>search(e.target.value)}/>}
+        {!!products.length && !visible.length && <p>No matching products.</p>}
+        <div className="catalog">{visible.map(p=><button key={p.code} disabled={!p.qty} onClick={()=>add(p.code)}>
+          <div>{p.name}<small>{p.code} · {p.qty} left</small></div><strong>{money(p.price)}</strong></button>)}</div>
       </>:<form className="stack" key={tab+revision} onSubmit={e=>{
         e.preventDefault()
         const values=new FormData(e.currentTarget)

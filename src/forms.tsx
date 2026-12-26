@@ -35,9 +35,9 @@ export function Auth({ onAuth }: { onAuth: (profile: Profile) => void }) {
     <section className="auth-intro">
       <Brand />
       <div className="auth-pitch">
-        <span className="pitch-label"><i /> BILLING FOR ZIMBABWEAN BUSINESSES</span>
-        <h1>Billing, in good order.</h1>
-        <p>Keep your customers, invoices and payments together. Track what you’re owed in USD and ZiG.</p>
+        <span className="pitch-label"><i /> USD &amp; ZiG · ZIMBABWE</span>
+        <h1>Your business, in balance.</h1>
+        <p>Sell products, send invoices and follow your cash flow in one workspace.</p>
       </div>
       <span className="auth-footer">BillPay Manager · Zimbabwe</span>
     </section>
@@ -45,6 +45,7 @@ export function Auth({ onAuth }: { onAuth: (profile: Profile) => void }) {
       <div className="auth-form">
         <h2>{register ? 'Create your account' : 'Welcome back'}</h2>
         <p>{register ? 'Set up your first business workspace.' : 'Sign in to your business workspace.'}</p>
+        {import.meta.env.MODE==='android' && <p className="device-note">Test build · Records stay on this device. Use sample data only.</p>}
         <form className="stack" onSubmit={submit}>
           {register && <><label>Full name<input name="name" required maxLength={90} autoComplete="name" /></label>
             <label>Business name<input name="businessName" required maxLength={120} autoComplete="organization" /></label></>}

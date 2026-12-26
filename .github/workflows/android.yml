@@ -1,0 +1,42 @@
+name: Android
+on:
+  push:
+    branches: [main, development/0.2.0-zimbabwe-business]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci && npm ci --prefix mobile
+      - run: npx vite build --mode android --config mobile/vite.config.js
+      - run: npx playwright install --with-deps chromium
+      - run: BILLPAY_DEVICE=1 node --test tests/browser.test.mjs
+      - working-directory: mobile
+        run: npx cap add android && node prepare.mjs
+      - working-directory: mobile/android
+        run: bash gradlew assembleDebug bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BillPay-Manager-0.2.0-test-APK
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BillPay-Manager-0.2.0-unsigned-AAB
+          path: mobile/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error

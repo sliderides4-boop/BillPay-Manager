@@ -11,7 +11,7 @@ import type { Bill, Customer, LineItem, Payment, Business } from '../src/domain'
 type OwnerSession = { ownerId: string; name: string; email: string }
 type Workspace = { businessId: string; businessName: string }
 type Owner = { id: string; salt: string; password_hash: string }
-type Environment = { Bindings: { DB: D1Database; ASSETS: Fetcher }; Variables: { owner: OwnerSession; workspace: Workspace; tokenHash: string } }
+type Environment = { Bindings: { DB: D1Database; ASSETS: Fetcher; device?: { token:string } }; Variables: { owner: OwnerSession; workspace: Workspace; tokenHash: string } }
 type RequestContext = Context<Environment>
 type BillRow = Omit<Bill, 'items'> & { items: string }
 
@@ -85,7 +85,8 @@ async function startSession(c: RequestContext, ownerId: string) {
     c.env.DB.prepare('INSERT INTO sessions (token_hash, owner_id, expires) VALUES (?, ?, ?)')
       .bind(await digest(token), ownerId, now + sessionAge),
   ])
-  setCookie(c, sessionCookie, token, { ...cookieOptions(c), maxAge: sessionAge })
+  if (c.env.device) c.env.device.token = token
+  else setCookie(c, sessionCookie, token, { ...cookieOptions(c), maxAge: sessionAge })
 }
 
 api.get('/health', c => c.json({ ok: true }))
@@ -135,7 +136,7 @@ api.post('/login', async c => {
 })
 
 protectedApi.use('*', async (c, next) => {
-  const token = getCookie(c, sessionCookie)
+  const token = c.env.device?.token ?? getCookie(c, sessionCookie)
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return c.json({ error: 'Sign in to continue.' }, 401)
   const tokenHash = await digest(token)
   const owner = await c.env.DB.prepare(`
@@ -175,7 +176,8 @@ protectedApi.post('/businesses', async c => {
 
 protectedApi.post('/logout', async c => {
   await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(c.get('tokenHash')).run()
-  setCookie(c, sessionCookie, '', { ...cookieOptions(c), maxAge: 0 })
+  if (c.env.device) c.env.device.token = ''
+  else setCookie(c, sessionCookie, '', { ...cookieOptions(c), maxAge: 0 })
   return c.json({ ok: true })
 })
 
