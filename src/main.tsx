@@ -1,3 +1,4 @@
+import { Shop } from './Shop'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -13,7 +14,7 @@ import { amountText, currencies, currencyLabel, documentNumber } from './domain'
 import type { Bill, Business, Currency, Customer, Kind, Profile } from './domain'
 import './styles.css'
 
-type View = 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports'
+type View = 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop'
 type ModalState = { type: 'customer'; customer?: Customer; next?: Kind } | { type: 'business' }
   | { type: 'document'; kind: Kind } | { type: 'detail'; bill: Bill }
 
@@ -23,6 +24,7 @@ const navigation: { view: View; name: string; icon: LucideIcon }[] = [
   { view: 'quotations', name: 'Quotations', icon: ClipboardList },
   { view: 'customers', name: 'Customers', icon: Users },
   { view: 'reports', name: 'Reports', icon: BarChart3 },
+  { view: 'shop', name: 'POS & books', icon: WalletCards },
 ]
 
 const viewCopy: Record<View, [string, string]> = {
@@ -31,6 +33,7 @@ const viewCopy: Record<View, [string, string]> = {
   quotations: ['Quotations', 'Prepare pricing and validity dates for your customers.'],
   customers: ['Customers', 'Manage the billing details you use on your documents.'],
   reports: ['Reports', 'Review your all-time invoice totals by currency.'],
+  shop: ['POS & books', 'Internal records · Stock and books are separate for each currency.'],
 }
 
 function storageSelection() {
@@ -203,6 +206,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <ErrorMessage message={error} />
         <Success message={success} />
         {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
+        {view === 'shop' && <Shop key={workspace} workspace={workspace} />}
         {view === 'overview' && <>
           <section className="hero">
             <div className="hero-copy">

@@ -1,3 +1,4 @@
+import './books.test.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
@@ -40,6 +41,17 @@ test('local Worker enforces session, workspace and financial invariants', { time
   assert.equal((await call('/customers', { ...outsider, workspace: owner.workspace })).status, 404)
   assert.equal((await call('/customers', { ...owner, origin: 'https://another.example', body: customerForm })).status, 403)
   assert.equal((await call('/login', { body: { email: first.data.email, password: 'incorrect' } })).status, 401)
+
+  const purchase = {requestId:requestId(),revision:1,trade:{kind:'purchase',code:'011',name:'Tea',qty:1,cost:100,price:250}}
+  const post = body => call('/books/USD',{...owner,body})
+  assert.equal((await post(purchase)).status,201)
+  assert.equal((await post(purchase)).status,200)
+  assert.equal((await post({...purchase,revision:2})).status,409)
+  const sell = () => post({requestId:requestId(),revision:2,trade:{kind:'sale',lines:[{code:'011',qty:1}]}})
+  assert.deepEqual((await Promise.all([sell(),sell()])).map(r=>r.status).sort(),[201,409])
+  assert.equal((await call('/books/USD',owner)).data.events.length,2)
+  assert.equal((await call('/books/USD',outsider)).data.events.length,0)
+  assert.equal((await call('/books/ZWG',owner)).data.events.length,0)
 
   const another = await call('/businesses', { ...owner, body: { name: 'Grace Design' } })
   assert.equal(another.status, 201)

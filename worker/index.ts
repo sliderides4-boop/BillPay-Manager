@@ -1,3 +1,4 @@
+import { books, TradeError, type EventRow } from '../src/books'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
@@ -350,6 +351,49 @@ protectedApi.get('/reports', async c => {
     FROM documents WHERE business_id = ? AND kind = 'invoice' GROUP BY currency
   `).bind(c.get('workspace').businessId).all()
   return c.json(results)
+})
+
+protectedApi.get('/books/:currency', async c => {
+  const business = c.get('workspace').businessId
+  const currency = choice(c.req.param('currency'), 'currency', currencies)
+  const query = (sql:string) => c.env.DB.prepare(sql).bind(business,currency)
+  const [events,invoices,payments] = await c.env.DB.batch([
+    query('SELECT posted,payload FROM trade_events WHERE business_id=? AND currency=? ORDER BY revision'),
+    query("SELECT number,issue_date,subtotal,tax FROM documents WHERE business_id=? AND currency=? AND kind='invoice'"),
+    query(`SELECT d.number,p.payment_date,p.amount FROM payments p JOIN documents d
+      ON d.id=p.document_id AND d.business_id=p.business_id WHERE d.business_id=? AND d.currency=?`),
+  ])
+  return c.json({events:events.results,invoices:invoices.results,payments:payments.results})
+})
+
+protectedApi.post('/books/:currency', async c => {
+  const business = c.get('workspace').businessId
+  const currency = choice(c.req.param('currency'), 'currency', currencies)
+  const form = await body(c)
+  const request = id(form.requestId)
+  const revision = integer(form.revision,'revision',1,Number.MAX_SAFE_INTEGER)
+  const payload = JSON.stringify(object(form.trade))
+  const db = c.env.DB
+  const conflict = () => c.json({error:'Records changed. Refresh and review your cart.'},409)
+  async function replay() {
+    const prior = await db.prepare('SELECT currency,payload,revision FROM trade_events WHERE business_id=? AND request_id=?')
+      .bind(business,request).first<{currency:string;payload:string;revision:number}>()
+    return prior?.currency===currency && prior.payload===payload && prior.revision===revision ? c.json({ok:true}) : conflict()
+  }
+  const {results} = await db.prepare('SELECT posted,payload FROM trade_events WHERE business_id=? AND currency=? ORDER BY revision')
+    .bind(business,currency).all<EventRow>()
+  if(revision!==results.length+1) return replay()
+  const posted = todayInHarare()
+  try {
+    books({events:[...results,{posted,payload}],invoices:[],payments:[]})
+  } catch(error) {
+    if(error instanceof TradeError) throw new InputError(error.message)
+    throw error
+  }
+  // A competing checkout using the same stock snapshot cannot also claim this revision.
+  const result = await db.prepare('INSERT INTO trade_events VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING')
+    .bind(business,currency,revision,request,posted,payload).run()
+  return result.meta.changes ? c.json({ok:true},201) : replay()
 })
 
 api.route('/', protectedApi)
