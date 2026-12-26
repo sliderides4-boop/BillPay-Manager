@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { initialDevice, simulate, type Action } from './simulation'
 import { api, json, errorText, ApiError } from './api'
 import { currencies, currencyLabel, amountText, parseAmount, type Currency } from './domain'
 import { books, type Trade, type Source, type Line } from './books'
@@ -51,16 +52,17 @@ function Camera({scan,close}:{scan:(code:string)=>void; close:()=>void}) {
 }
 
 export function Shop({workspace}:{workspace:string}){
+  const [blocked,block]=useState(false)
   const [currency,change]=useState<Currency>('USD')
   return <div className="shop">
     <div className="shop-row">{currencies.map(c=><button key={c} className={'button '+(currency===c?'primary':'secondary')}
-      aria-pressed={currency===c} onClick={()=>change(c)}>{currencyLabel(c)}</button>)}</div>
-    <Register key={currency} workspace={workspace} currency={currency}/>
+      disabled={blocked} aria-pressed={currency===c} onClick={()=>change(c)}>{currencyLabel(c)}</button>)}</div>
+    <Register block={block} key={currency} workspace={workspace} currency={currency}/>
   </div>
 }
 
-const tabs=['Checkout','Buy stock','Expense','Books'] as const
-function Register({workspace,currency}:{workspace:string;currency:Currency}){
+const tabs=['Checkout','Buy stock','Expense','Books','FDMS practice'] as const
+function Register({workspace,currency,block}:{workspace:string;currency:Currency;block:(value:boolean)=>void}){
   const url='/books/'+currency
   const [data,setData]=useState<Source>()
   const [error,warn]=useState('')
@@ -71,6 +73,7 @@ function Register({workspace,currency}:{workspace:string;currency:Currency}){
   const [camera,show]=useState(false)
   const [cart,update]=useState<Line[]>([])
   const [pending,retry]=useState<ReturnType<typeof json>>()
+  useEffect(()=>block(saving||!!pending||cart.length>0),[block,saving,pending,cart])
   const result=useMemo(()=>data && books(data),[data])
   const money=(n:number)=>amountText(n,currency)
   async function refresh(){
@@ -127,12 +130,12 @@ function Register({workspace,currency}:{workspace:string;currency:Currency}){
       <button className="text-button" disabled={saving||!!pending} onClick={()=>{show(false);void refresh()}}>Refresh</button></div>
     {error && <strong role="alert">{error}</strong>}
     {notice && <strong role="status">{notice}</strong>}
-    {pending && <button className="button primary" disabled={saving} onClick={()=>send(pending)}>Check uncertain payment record by retrying safely</button>}
-    {tab==='Books'?<>
+    {pending && <button className="button primary" disabled={saving} onClick={()=>send(pending)}>Retry the same entry safely</button>}
+    {tab==='FDMS practice'?<Practice currency={currency}/>:tab==='Books'?<>
       <h2>All-time results · {currencyLabel(currency)}</h2>
       <div className="shop-grid">{Object.entries(metrics).map(([label,value])=><article key={label}>{label}<h2>{money(value)}</h2></article>)}</div>
       <p>Profit uses recorded expenses and checkout costs only. Standard invoices have no item costs. Funds combine all payment methods and exclude opening balances.</p>
-      <section><h2>Goods sold</h2>{products.map(p=><p key={p.code}>{p.name} · {p.sold} units · {money(p.revenue)} sales · {money(p.revenue-p.cost)} gross profit</p>)}</section>
+      <section><h2>Goods sold</h2>{products.map(p=><p key={p.code}>{p.name} · {p.sold} {p.sold===1?'unit':'units'} · {money(p.revenue)} sales · {money(p.revenue-p.cost)} gross profit</p>)}</section>
       <section><h2>Trial balance</h2>{[...balances].map(([account,value])=><p key={account}>{account} · {money(Math.abs(value))} {value<0?'Cr':'Dr'}</p>)}</section>
       {['Cashbook','Journal'].map((title,i)=><section key={title}><h2>{title}</h2>
         {[...(i?journal:cashbook)].reverse().map((j,k)=><article key={k}>
@@ -177,4 +180,24 @@ function Register({workspace,currency}:{workspace:string;currency:Currency}){
       </form>}
     </fieldset>}
   </>
+}
+
+function Practice({currency}:{currency:Currency}){
+  const [device,setDevice]=useState(initialDevice)
+  const actions:[Action,string][]=[
+    [device.online?'disconnect':'connect',device.online?'Simulate outage':'Reconnect and sync'],
+    [device.open?'close':'open',device.open?'Close day':'Open day'],
+    ['sale','Sample sale'],['credit','Credit latest sale'],['debit','Debit latest sale'],
+  ]
+  return <section>
+    <strong>SIMULATION ONLY · NOT FISCAL</strong>
+    <p>Practice with sample amounts. Nothing goes to ZIMRA or your books. Leaving this tab clears the session.</p>
+    <h2>Day {device.day} · {device.open?'Open':'Closed'} · {device.online?'Online':'Offline'}</h2>
+    <div className="shop-row">{actions.map(([action,title])=><button key={action} className="button secondary"
+      disabled={simulate(device,action)===device} onClick={()=>setDevice(d=>simulate(d,action))}>{title}</button>)}</div>
+    <p>Apply one sample adjustment per sale. Reconnect before closing. Opening another day clears these examples.</p>
+    <strong>Day total · {amountText(device.receipts.reduce((sum,r)=>sum+r.amount,0),currency)}</strong>
+    {device.receipts.map(r=><article key={r.number}>NOT FISCAL · #{r.number} · {r.adjusts?
+      (r.amount<0?'Credit':'Debit')+' for #'+r.adjusts:'Sale'} · {amountText(r.amount,currency)} · {r.pending?'Queued':'Simulated sync'}</article>)}
+  </section>
 }

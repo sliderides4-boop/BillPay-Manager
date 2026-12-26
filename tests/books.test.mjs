@@ -45,3 +45,19 @@ test('immutable revision and retry constraints are workspace scoped',()=>{
   assert.throws(()=>db.exec('UPDATE trade_events SET revision=5'))
   db.close()
 })
+
+import {simulate,initialDevice} from '../src/simulation.ts'
+test('training device holds offline receipts until reconnect and prevents duplicate adjustment',()=>{
+  assert.equal(simulate(initialDevice,'sale'),initialDevice)
+  const open=simulate(initialDevice,'open')
+  assert.equal(simulate(open,'credit'),open)
+  const offline=simulate(simulate(open,'disconnect'),'sale')
+  const credit=simulate(offline,'credit')
+  assert.equal(simulate(credit,'close'),credit)
+  assert.equal(simulate(credit,'credit'),credit)
+  assert.equal(credit.receipts[1].adjusts,1)
+  const closed=simulate(simulate(credit,'connect'),'close')
+  assert.equal(closed.open,false)
+  assert.deepEqual(closed.receipts.map(r=>r.pending),[false,false])
+  assert.equal(simulate(closed,'open').day,2)
+})

@@ -69,12 +69,24 @@ test('owner can bill a customer and record a payment on mobile', { timeout: 80_0
   await button('Record paid purchase').click()
   await page.getByText('Saved entry #1.').waitFor()
   await button('Checkout').click()
-  await page.getByLabel('Barcode or SKU').fill('001')
-  await button('Add to cart').click()
+  // Fake camera frames exercise duplicate suppression on CI without a physical camera.
+  await page.evaluate(() => {
+    const canvas=document.createElement('canvas')
+    const stream=canvas.captureStream()
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>stream}})
+    HTMLMediaElement.prototype.play=async()=>{}
+    window.BarcodeDetector=class { async detect(){return [{rawValue:'001'}]} }
+    window.testStream=stream
+  })
+  await button('Scan with camera').click()
+  await page.getByText('Added Tea').waitFor()
+  await page.waitForTimeout(550)
+  await button('Stop camera').click()
+  await page.waitForFunction(()=>window.testStream.getTracks().every(t=>t.readyState==='ended'))
   await button('Record sale · US$2.50').click()
   await page.getByText('Saved entry #2.').waitFor()
   await button('Books').click()
-  await page.getByText(/Tea · 1 units · .*1.40 gross profit/).waitFor()
+  await page.getByText(/Tea · 1 unit · .*1.40 gross profit/).waitFor()
   await navigate('Reports')
   await page.getByText('ZiG 60.25', { exact: true }).waitFor()
 
