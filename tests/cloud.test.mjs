@@ -68,6 +68,7 @@ for(const backend of ['Node','D1']) test(backend+' exchanges isolated records an
   t.after(()=>server.close())
   base='http://127.0.0.1:'+server.address().port
   }
+  if(backend==='D1'){assert.equal((await fetch(base+'/health')).status,200);assert.equal((await fetch(base+'/billpay/v1/head',{method:'POST'})).status,403)}
   const original=globalThis.fetch
   t.after(()=>{globalThis.fetch=original})
   globalThis.fetch=(url,options)=>original(url.replace('https://sync.example.test',base),options)

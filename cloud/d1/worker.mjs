@@ -8,11 +8,11 @@ const reply=(status,data={})=>Response.json({...data,ok:status===200},{status,he
 const latest=db=>db.prepare('SELECT seq,business,version FROM snapshots ORDER BY seq DESC LIMIT 1').first()
 
 async function read(db,head){
-  const {results}=await db.prepare('SELECT hex(payload) AS data FROM chunks WHERE seq=? ORDER BY part').bind(head.seq).all()
-  const decoder=new TextDecoder('utf-8',{fatal:true})
+  const {results}=await db.prepare('SELECT payload AS data FROM chunks WHERE seq=? ORDER BY part').bind(head.seq).all()
+  const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false})
   let body=''
   for(const row of results){
-    body+=decoder.decode(Uint8Array.fromHex(row.data),{stream:true})
+    body+=decoder.decode(new Uint8Array(row.data),{stream:true})
   }
   body+=decoder.decode()
   if(await digest(body)!==head.version) throw Error('Snapshot integrity check failed')
@@ -21,10 +21,15 @@ async function read(db,head){
 
 async function sync(request,env){
   const path=new URL(request.url).pathname
+  if(request.method==='GET'&&path==='/health'){
+    if(!env.BILLPAY_NAME||!/^[a-f0-9]{64}$/.test(env.BILLPAY_TOKEN_SHA256??'')) return reply(503)
+    await latest(env.SYNC)
+    return reply(200)
+  }
   if(request.method!=='POST'||!/^\/billpay\/v1\/(head|push|pull|open|close|status|submit)$/.test(path)) return reply(404)
-  if(!env.BILLPAY_NAME||!/^[a-f0-9]{64}$/.test(env.BILLPAY_TOKEN??'')) return reply(503)
+  if(!env.BILLPAY_NAME||!/^[a-f0-9]{64}$/.test(env.BILLPAY_TOKEN_SHA256??'')) return reply(503)
   const auth=request.headers.get('Authorization')??''
-  if(!equalHash(auth,'Bearer '+env.BILLPAY_TOKEN)) return reply(403)
+  if(!equalHash(await digest(auth),env.BILLPAY_TOKEN_SHA256)) return reply(403)
   const action=path.split('/').pop()
   if(!['head','push','pull'].includes(action)) return reply(503)
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json') return reply(415)
@@ -32,7 +37,7 @@ async function sync(request,env){
   let input
   try{
     const reader=request.body.getReader()
-    const decoder=new TextDecoder('utf-8',{fatal:true})
+    const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false})
     let size=0,raw=''
     while(true){
       const {done,value}=await reader.read()

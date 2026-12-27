@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 // Run in CI with a Cloudflare token scoped to Workers Scripts and D1 in one account.
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync,rmSync} from 'node:fs'
@@ -33,7 +34,7 @@ try{
   if(dry) run(['deploy','--config',cfg,'--dry-run'])
   else{
     run(['d1','migrations','apply','SYNC','--remote','--config',cfg])
-    writeFileSync(directory+secrets,JSON.stringify({BILLPAY_NAME,BILLPAY_TOKEN}),{mode:0o600})
+    writeFileSync(directory+secrets,JSON.stringify({BILLPAY_NAME,BILLPAY_TOKEN_SHA256:createHash('sha256').update('Bearer '+BILLPAY_TOKEN).digest('hex')}),{mode:0o600})
     run(['deploy','--config',cfg,'--secrets-file',secrets])
   }
 }finally{
