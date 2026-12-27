@@ -1,3 +1,5 @@
+import {Capacitor,registerPlugin} from '@capacitor/core'
+const plugin=registerPlugin('FdmsTest')
 import initSqlJs from 'sql.js'
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url'
 import initial from '../migrations/0001_initial.sql?raw'
@@ -82,6 +84,23 @@ export async function connect(options){
       const result=await exchange(db,sessionStorage.getItem('session')||'',options)
       if(options.command==='sync') await snapshot(db.export())
       return result
+    }finally{db.close()}
+  })
+}
+
+export async function fiscal(options){
+  return navigator.locks.request('billpay-device-db',async()=>{
+    const {testDevice}=await import('./fdms')
+    const SQL=await sqlite
+    const db=new SQL.Database(await snapshot())
+    try{
+      return await testDevice(db,sessionStorage.getItem('session')||'',options,params=>{
+        if(!Capacitor.isNativePlatform()) throw Error('Use the Android app to connect a test device.')
+        return plugin.exchange(params)
+      },()=>snapshot(db.export()))
+    }catch(error){
+      if(error.code==='REVIEW') throw Error('Check the fiscal day, receipt history and tax settings before proceeding.')
+      throw error
     }finally{db.close()}
   })
 }

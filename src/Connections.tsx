@@ -1,8 +1,10 @@
+import {Fiscal} from './Fiscal'
 import {useState} from 'react'
 import {Cloud,ShieldCheck} from 'lucide-react'
 import {amountText,documentNumber,todayInHarare,type Bill} from './domain'
 
 export function Connections({workspace,bills,refresh}:{workspace:string;bills:Bill[];refresh:()=>void}){
+  const [tab,switchTab]=useState('ZIMRA')
   const [endpoint,setEndpoint]=useState(()=>localStorage.getItem('origin:'+workspace)??'')
   const [secret,setSecret]=useState('')
   const [invoice,choose]=useState('')
@@ -28,7 +30,11 @@ export function Connections({workspace,bills,refresh}:{workspace:string;bills:Bi
     }catch(error){warn(error instanceof Error?error.message:'Check your connection.')}
     finally{setBusy(false);confirm(false)}
   }
-  return <div className="shop">
+  return <div className="shop connections">
+    <div className="scan-switch" role="group" aria-label="Connections">
+      {['ZIMRA','Cloud sync'].map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{switchTab(t);setSecret('');confirm(false);warn('');tell('')}}>{t}</button>)}
+    </div>
+    {tab==='ZIMRA'?<Fiscal workspace={workspace}/>:<>
     <fieldset disabled={busy} className="stack">
       <h2><Cloud size={21}/> Workspace sync</h2>
       <p>Use your business’s trusted server. Sync before and after trading. A new phone needs an empty business with the same name.</p>
@@ -41,6 +47,8 @@ export function Connections({workspace,bills,refresh}:{workspace:string;bills:Bi
     {busy && <p role="status">Contacting server…</p>}
     {notice && <strong role="status">{notice}</strong>}
     {failure && <strong role="alert">{failure}</strong>}
+    <details><summary>Separate sandbox server</summary>
+    <p>For an existing Node test server only. Cloudflare sync does not issue receipts. To connect directly from this phone, use the ZIMRA tab.</p>
     <fieldset disabled={busy||!paired} className="stack">
       <h2><ShieldCheck size={21}/> ZIMRA sandbox</h2>
       <p>Test device only. Sync first. All submissions here use sample records and have no production fiscal status.</p>
@@ -54,6 +62,7 @@ export function Connections({workspace,bills,refresh}:{workspace:string;bills:Bi
       </select></label>
       <label className="check-label"><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/>This is a fictional cash sale. All items use the configured tax and HS code.</label>
       <button className="button primary" disabled={!invoice||!confirmed} onClick={()=>request('submit')}>Submit test invoice</button>
-    </fieldset>
+    </fieldset></details>
+    </>}
   </div>
 }

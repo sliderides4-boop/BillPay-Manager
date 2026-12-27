@@ -16,7 +16,7 @@ The server retains each accepted snapshot. It contains customers, documents, pay
 
 ## FDMS sandbox
 
-Only a registered test device can connect. Configure FDMS_ID, FDMS_MODEL, FDMS_VERSION, FDMS_TIN, FDMS_CERT (client certificate PEM path), FDMS_KEY (matching private key PEM path), FDMS_TAX_ID and FDMS_HS (eight-digit test commodity code). Mount the key read-only with access limited to the service. Use a fresh test device with no other submitters. Registration and certificate renewal are external. Review the [official gateway](https://fdmsapitest.zimra.co.zw/swagger/index.html) before testing.
+Only a registered test device can connect. Configure FDMS_ID, FDMS_MODEL, FDMS_VERSION, FDMS_TIN, FDMS_CERT (client certificate PEM path), FDMS_KEY (matching private key PEM path), FDMS_TAX_ID and FDMS_HS (eight-digit test commodity code). Mount the key read-only with access limited to the service. Use a fresh test device with no other submitters. For this Node service registration and certificate renewal are external. The separate Android test device in mobile/README.md uses its own ID and key. Review the [official gateway](https://fdmsapitest.zimra.co.zw/swagger/index.html) before testing.
 
 Sync, check status and open a test day. Create a fictional invoice dated today in Harare, fully record a cash payment and sync again. Only submit a sample with one matching tax rate and one HS code. Check the sandbox response, request closure and check status again because closure is asynchronous. POS-only sales are excluded. No output is a legal tax invoice.
 

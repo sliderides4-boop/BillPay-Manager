@@ -52,6 +52,6 @@ Both suites start an isolated local Worker and use a temporary D1 database with 
 
 ## Scope
 
-This milestone is for local testing with fictional data. Its invoices and quotations are internal, non-fiscal documents. The project does not connect to ZIMRA or FDMS and makes no claim of tax or fiscal compliance. Payment entries record money received elsewhere. Online payment processing, email delivery, password recovery, account verification, team roles, reversals and credit notes are outside this milestone. The PDF font replaces unsupported characters with question marks.
+This milestone is for local testing with fictional data. Its invoices and quotations are internal, non-fiscal documents. The Android app has an optional [ZIMRA test connection](mobile/README.md#virtual-fiscal-device). Production fiscalisation is disabled. No compliance or approval is claimed. Payment entries record money received elsewhere. Online payment processing, email delivery, password recovery, account verification, team roles, reversals and credit notes are outside this milestone. The PDF font replaces unsupported characters with question marks.
 
 The application uses React, TypeScript and Vite with a Hono Worker, D1 migrations and pdf-lib. Only the local Worker and local database are configured. Before a public deployment, a deployment-specific review would need to cover authentication, rate limiting, monitoring, backups and the applicable billing requirements.

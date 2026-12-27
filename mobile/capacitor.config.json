@@ -1,6 +1,7 @@
 {
   "appId": "zw.co.ikmsoftwares.billpay",
   "appName": "BillPay Manager",
+  "loggingBehavior": "none",
   "webDir": "www",
   "backgroundColor": "#0b233e",
   "android": {"allowMixedContent": false},

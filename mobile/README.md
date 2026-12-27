@@ -1,10 +1,10 @@
-# BillPay Manager for Android 0.2.5
+# BillPay Manager for Android 0.2.6
 
 
 For manual Android sync on Cloudflare use the [D1 deployment](../cloud/d1/README.md). The D1 endpoint supports sync only.
-This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test025 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
+This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test026 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
 
-Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. Manual [cloud synchronization and ZIMRA sandbox](../cloud/README.md) require a separately configured server. There is no automatic backup, database encryption layer, live payment processing or production ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
+Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. Cloud sync and the legacy [server sandbox](../cloud/README.md) require a server. Direct Android test-device registration works independently. There is no automatic backup, database encryption layer, live payment processing or production ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
 
 ## Build
 
@@ -42,3 +42,13 @@ In Stock AI, choose the forecast period and open Shopping list. Review the sugge
 In POS & books → Buy stock, scan a barcode and check the editable name before entering quantity, purchase cost and selling price. The local product record wins. For a new valid retail barcode, Auto-name checks the BillPay Worker and Open Food Facts over HTTPS. Coverage varies by product. If the lookup fails, type the name once. Price check can identify a new product and transfer it to Buy stock. Disable Auto-name on the barcode row to skip online lookups. The setting applies to this workspace on this device. Manual sync remains separate.
 
 Public catalogue data © Open Food Facts contributors, ODbL. https://world.openfoodfacts.org/data
+
+## Virtual fiscal device
+
+From **Cloud & ZIMRA → ZIMRA**, choose **Create test device** for the [official form](https://fdmsops.zimra.co.zw/fdms-public/add-device). [Find activation details](https://fdmsops.zimra.co.zw/fdms-public/activation-details) uses the device serial. Use an authorised, fresh test ID for a single phone and business. Do not invent registration details. Ask ZIMRA for test data if needed. For live onboarding use [TaRMS](https://mytaxselfservice.zimra.co.zw/) and [regional support](https://www.zimra.co.zw/public-notices?download=4522%3Apublic-notice-37-of-2026-new-fdms-support-emails-per-region&start=20).
+
+1. Fill in the test ID, serial, model, version and activation key. Select Verify taxpayer. Check the returned name, TIN and branch before confirming. Registration uses a P-256 Android Keystore key and a signed certificate request sent to ZIMRA's test host. The activation key is excluded from persistent records. Keep this build installed. Removing the app destroys the key. Private keys, test certificates and device activity are excluded from Cloudflare sync.
+2. Refresh status, then open a test day. Use sample data only. Create a fully paid fictional cash invoice or a checkout today. Select the sale, match the test tax, supply the common eight-digit HS code, review the lines, confirm and send. POS sales include no VAT and can only use an applicable 0% tax. See Recent test activity for returned IDs. Closing sends a signed day summary. Refresh status to verify closure.
+3. If registration or a write is unconfirmed, stop and reconcile with FDMS support. Preserve the installation and any operation ID. Never re-register or submit the same transaction elsewhere to bypass the lock. The test device and its log belong to this installation only. Neither a cloud restore nor a new app package transfers the device.
+
+This integration is sandbox-only. Device registration, mutual TLS and signed submission need a physical Android test with ZIMRA credentials. Automated tests use a simulated transport. Mixed or exempt taxes, returns, certificate renewal, offline submission, server signature verification, fiscal QR and live filing are outside this version. FDMS practice in POS & books is an offline simulation.

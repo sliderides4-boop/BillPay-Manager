@@ -35,7 +35,7 @@ const viewCopy: Record<View, [string, string]> = {
   quotations: ['Quotations', 'Prepare pricing and validity dates for your customers.'],
   customers: ['Customers', 'Manage the billing details you use on your documents.'],
   reports: ['Reports', 'Review your all-time invoice totals by currency.'],
-  connections: ['Cloud & ZIMRA', 'Sync this business and manage the test device.'],
+  connections: ['Cloud & ZIMRA', 'Set up a virtual fiscal device or sync your records.'],
   shop: ['POS & books', 'Internal records · Stock and books are separate for each currency.'],
 }
 
@@ -216,7 +216,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <ErrorMessage message={error} />
         <Success message={success} />
         {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
-        {view === 'connections' && <Connections workspace={workspace} bills={bills} refresh={()=>void refresh()}/>}
+        {view === 'connections' && <Connections key={workspace} workspace={workspace} bills={bills} refresh={()=>void refresh()}/>}
         {view === 'shop' && <Shop key={workspace} workspace={workspace} />}
         {view === 'overview' && <>
           <section className="balance" aria-label="All-time invoice activity">

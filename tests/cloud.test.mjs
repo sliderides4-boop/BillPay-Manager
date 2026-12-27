@@ -1,3 +1,4 @@
+import './fdms.test.mjs'
 import './catalog.test.mjs'
 import {localWorker} from './local-worker.mjs'
 import {test} from 'node:test'

@@ -331,7 +331,22 @@ test('owner can bill a customer and record a payment on mobile', { timeout: 80_0
   await button('View invoices').click()
   if(process.env.BILLPAY_DEVICE){
     await navigate('Cloud & ZIMRA')
+    const link=name=>page.getByRole('link',{name,exact:true}).getAttribute('href')
+    assert.equal(await link('Create test device'),'https://fdmsops.zimra.co.zw/fdms-public/add-device')
+    assert.equal(await link('Find activation details'),'https://fdmsops.zimra.co.zw/fdms-public/activation-details')
+    await page.getByText('Live registration through TaRMS').click()
+    assert.equal(await link('Open TaRMS'),'https://mytaxselfservice.zimra.co.zw/')
+    assert.ok(await button('Verify taxpayer').isDisabled())
+    for(const [label,value] of [['Test device ID','302'],['Serial number','FAKE'],['Device model name','Sample'],['Model version','1'],['Test activation key','EXAMPLE1']]){
+      await page.getByLabel(label,{exact:true}).fill(value)
+    }
+    await button('Verify taxpayer').click()
+    await page.getByText('Use the Android app to connect a test device.').waitFor()
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await button('Cloud sync').click()
     assert.ok(await button('Sync now').isDisabled())
+    await button('ZIMRA').click()
+    assert.equal(await page.getByLabel('Test activation key').inputValue(),'')
   }
   await navigate('Reports')
   await page.getByText('ZiG 60.25', { exact: true }).waitFor()

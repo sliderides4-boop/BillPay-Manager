@@ -242,3 +242,17 @@ body { font-variant-numeric:tabular-nums }
   .shop .scan-action small { font-size:.74rem }
   .shop .register-panel .stack label { font-size:.8rem }
 }
+
+.shop.connections { max-width:720px; margin-inline:auto }
+.connections .scan-switch { display:grid; grid-template-columns:1fr 1fr; padding:4px; gap:4px; background:#e4ecf1; border-radius:15px }
+.shop .vfd-intro { padding:20px; gap:8px; color:white; border:0; border-radius:20px; background:linear-gradient(115deg,#0d2842,#0c4855) }
+.shop .vfd-intro h2 { color:white; font-size:1.3rem }
+.shop .vfd-intro :is(p,small) { color:#e0f2f7 }
+.vfd-intro .shop-tools { color:#91f3d8 }
+.vfd-intro .shop-tools span { font-size:.7rem; letter-spacing:.09em; font-weight:800; padding:5px 9px; border-radius:20px; background:#07333a }
+.fiscal .button { white-space:normal; text-decoration:none; text-align:center }
+.fiscal .shop-row button { flex:1 }
+.fiscal .check-label input { flex:none }
+.fiscal select { width:100%; min-width:0 }
+.fiscal .stack label { min-width:0 }
+.fiscal .stack input:not([type=checkbox]) { font-size:1rem }

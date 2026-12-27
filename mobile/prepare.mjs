@@ -15,9 +15,9 @@ patch(root+'AndroidManifest.xml',[
   ['<!-- Permissions -->','<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />']
 ])
 patch('android/app/build.gradle',[
-  ['release {','debug { applicationIdSuffix ".test025" }\n        release {'],
-  ['versionCode 1','versionCode 205'],
-  ['versionName "1.0"','versionName "0.2.5"']
+  ['release {','debug { applicationIdSuffix ".test026" }\n        release {'],
+  ['versionCode 1','versionCode 206'],
+  ['versionName "1.0"','versionName "0.2.6"']
 ])
 patch(root+'res/values/styles.xml',[
   ['<item name="android:background">@drawable/splash</item>',`<item name="windowSplashScreenBackground">#0B233E</item>
@@ -35,6 +35,24 @@ writeFileSync(root+'res/drawable/billpay.xml',`<vector xmlns:android="http://sch
 import {mkdirSync} from 'node:fs'
 mkdirSync('android/app/src/debug/res/values',{recursive:true})
 writeFileSync('android/app/src/debug/res/values/strings.xml',`<resources>
-  <string name="app_name">BillPay Test 0.2.5</string>
-  <string name="title_activity_main">BillPay Test 0.2.5</string>
+  <string name="app_name">BillPay Test 0.2.6</string>
+  <string name="title_activity_main">BillPay Test 0.2.6</string>
 </resources>`)
+
+// Native test-device bridge. Keep credentials out of Capacitor debug logs.
+const java=root+'java/zw/co/ikmsoftwares/billpay/'
+patch(java+'MainActivity.java',[
+  ['extends BridgeActivity {}',`extends BridgeActivity {
+    @Override protected void onCreate(android.os.Bundle state) {
+        registerPlugin(FdmsPlugin.class);
+        super.onCreate(state);
+    }
+}`]
+])
+writeFileSync(java+'FdmsPlugin.java',readFileSync('FdmsPlugin.java'))
+patch('android/app/build.gradle',[
+  ['dependencies {',`dependencies {
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'`],
+  ['android {',`android {
+    packaging { resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF'] }`]
+])
