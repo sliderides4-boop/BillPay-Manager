@@ -72,7 +72,7 @@ export function Fiscal({workspace}:{workspace:string}){
     </section>
     {!profile&&<section>
       <h3>1 · Create a test device</h3>
-      <p>Open ZIMRA’s form in your browser. Use authorised test details only. Keep your serial number to retrieve the device ID and activation key.</p>
+      <p>Open ZIMRA’s form in your browser. Use authorised test details only. Keep your serial number and test TIN to retrieve the device ID and activation key.</p>
       <Portal to="create" label="Create test device" primary/>
       <Portal to="details" label="Find activation details"/>
     </section>}

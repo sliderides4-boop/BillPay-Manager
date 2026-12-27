@@ -54,5 +54,8 @@ patch('android/app/build.gradle',[
   ['dependencies {',`dependencies {
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'`],
   ['android {',`android {
-    packaging { resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF'] }`]
+    packaging {
+        resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+        resources.pickFirsts += ['META-INF/LICENSE.md']
+    }`]
 ])
