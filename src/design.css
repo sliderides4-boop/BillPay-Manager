@@ -158,3 +158,30 @@ body { font-variant-numeric:tabular-nums }
   .coach button[aria-pressed] { padding-inline:6px }
   .coach section { padding:14px }
 }
+
+/* Counter and buying tools */
+.scan-switch { display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:14px; background:#eaf0f4 }
+.scan-switch button { background:transparent; border:0; border-radius:11px; color:#425a69; font-size:.88rem; font-weight:750 }
+.scan-switch button[aria-pressed=true] { color:var(--green); background:white; box-shadow:0 2px 5px #19354314 }
+.product-info { background:var(--deep); color:white; display:grid; gap:5px; padding:16px; border-radius:16px; overflow-wrap:anywhere }
+.product-info .shop-tools { color:#daecf5; font-size:.81rem }
+.product-info .shop-tools span:first-child { min-width:0 }
+.product-info .shop-tools span+span { padding:4px 9px; border-radius:14px; flex:none; font-weight:700 }
+.product-info .available { color:#b6ffe7; background:#0f6459 }
+.product-info .sold-out { color:#814300; background:#ffe6b9 }
+.shop .product-info h3 { font-size:1.22rem }
+.product-info .unit-price { font-weight:800; font-size:1.6rem; color:#87f5d6; letter-spacing:-.02em }
+.shop .product-info :is(p,small) { color:#deedf3; font-weight:500; letter-spacing:normal }
+.shop .product-info p { border-top:1px solid #ffffff30; padding-top:8px; margin-top:4px }
+.shop .daily .shop-tools strong { text-align:right; min-width:38%; color:var(--ink) }
+.shop .daily input { min-width:0; width:100% }
+.shop .buy-plan summary { color:var(--green); list-style-position:inside }
+.buy-plan .plan-item { display:grid; grid-template-columns:minmax(0,1fr) 74px auto; align-items:center; gap:8px; font-size:.85rem }
+.buy-plan .plan-item small { display:block }
+.buy-plan .plan-item input { padding:6px }
+.shop .plan-warning { color:#934205 }
+.shop .change-ok { color:var(--green) }
+.price-preview { background:#e6f6f2; border-radius:12px; padding:12px; display:grid; gap:5px }
+.shop .price-preview strong { color:var(--green) }
+.shop .price-preview p.plan-warning { font-weight:700 }
+.shop .product-info { scroll-margin-bottom:110px }

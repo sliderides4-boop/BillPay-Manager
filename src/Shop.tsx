@@ -1,3 +1,5 @@
+import { DayReview, ProductInfo } from './CounterTools'
+import { resolveCode } from './counter'
 import { Advisor } from './Advisor'
 import { ChartNoAxesCombined, ScanLine, RefreshCw, Minus, Plus, Package, ShoppingCart, Wallet, BookOpen, FlaskConical } from 'lucide-react'
 import { useState, useEffect, useRef, useMemo } from 'react'
@@ -79,15 +81,25 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
   const [tab,select]=useState<typeof tabs[number]>('Checkout')
   const [filter,search]=useState('')
   const [code,enter]=useState('')
+  const [lookup,setLookup]=useState(false)
+  const [lastScan,setScan]=useState('')
+  const [formKey,resetForm]=useState(0)
+  const [quote,setQuote]=useState({units:'',cost:'',price:''})
+  const [cash,setCash]=useState('')
+  const [changeDue,setChangeDue]=useState<number>()
   const [camera,show]=useState(false)
   const [cart,update]=useState<Line[]>([])
   const [pending,retry]=useState<{options:RequestInit;trade:Trade}>()
   const [lastCode,highlight]=useState('')
   const writing=useRef(false)
   const feedback=useRef<HTMLDivElement>(null)
+  const info=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(camera&&lastScan)info.current?.scrollIntoView({block:'nearest'})
+  },[lastScan,camera])
   const barcodeInput=useRef<HTMLInputElement>(null)
   useEffect(()=>{
-    if(error||notice) feedback.current?.scrollIntoView({block:'nearest'})
+    if(!camera&&(error||notice)) feedback.current?.scrollIntoView({block:'nearest'})
   },[error,notice,data])
   useEffect(()=>block(saving||!!pending||cart.length>0),[block,saving,pending,cart])
   const result=useMemo(()=>data && books(data),[data])
@@ -107,17 +119,55 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
   if(!result || !data) return error?<p role="alert">{notice} {error} <button onClick={refresh}>Reload</button></p>:<p>Loading books…</p>
   const {stock,metrics,journal,cashbook,balances}=result
   const revision=data.events.length+1
-  const product=stock.get(code)
+  const product=stock.get(resolveCode(code,stock))
+  const quotedPrice=parseAmount(quote.price)
+  const quotedCost=parseAmount(quote.cost)
+  const quotedUnits=Number(quote.units)
+  const viewed=code?product:stock.get(lastScan)
+  const inCart=cart.find(l=>l.code===viewed?.code)?.qty??0
   const total=cart.reduce((n,l)=>n+l.qty*(stock.get(l.code)?.price??0),0)
+  const tendered=cash.trim()?parseAmount(cash):total
+  const enough=Number.isFinite(tendered)&&tendered>=total
+  function clearResult(){
+    tell('')
+    warn('')
+    setScan('')
+    setChangeDue(undefined)
+  }
+  function scan(raw:string,checkOnly=false){
+    clearResult()
+    const value=resolveCode(raw,stock)
+    if(!/^[A-Za-z0-9._-]{1,64}$/.test(value)){
+      enter('')
+      warn('Unsupported code. Scan a product barcode or enter its SKU.')
+      show(false)
+      return
+    }
+    if(tab==='Buy stock'){restock(value);return}
+    if(!stock.has(value)){
+      enter(value)
+      show(false)
+      warn('Unknown code in '+currencyLabel(currency)+'. Check the currency or register this product.')
+      return
+    }
+    if(checkOnly){
+      setScan(value)
+      enter('')
+    }else add(value)
+  }
   function add(value:string){
     const item=stock.get(value)
-    if(!item){enter(value);warn('Unknown code. Register it under Buy stock.');return}
+    if(!item)return
+    setChangeDue(undefined)
+    setScan(value)
+    tell('')
+    enter('')
     const qty=cart.find(l=>l.code===value)?.qty??0
     if(qty>=item.qty){warn('No more units available for '+item.name);return}
+    setCash('')
     update([...cart.filter(l=>l.code!==value),{code:value,qty:qty+1}])
     tell('Added '+item.name)
     warn('')
-    enter('')
   }
   async function send(options:RequestInit,trade:Trade){
     if(writing.current) return
@@ -137,7 +187,13 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
       return
     }
     retry(undefined)
-    if(trade.kind==='sale') update([])
+    setScan('')
+    setChangeDue(undefined)
+    if(trade.kind==='sale'){
+      setChangeDue(cash.trim()&&enough?tendered-total:undefined)
+      setCash('')
+      update([])
+    }
     search('')
     enter('')
     setData(undefined)
@@ -152,6 +208,7 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     }
     if(trade.kind==='purchase'){
       const saved=books(next).stock.get(trade.code)
+      setQuote({units:'',cost:'',price:''})
       highlight(trade.code)
       tell('Added '+trade.qty+' × '+trade.name+' · '+saved?.qty+' in stock · '+currencyLabel(currency)+' · '+trade.code)
     }else tell('Saved entry #'+revision+'.')
@@ -160,11 +217,12 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     void send(json({trade,revision,requestId:crypto.randomUUID()}),trade)
   }
   function restock(value:string){
+    clearResult()
     enter(value)
-    warn('')
-    tell('')
+    resetForm(n=>n+1)
+    setQuote({units:'',cost:'',price:''})
     show(false)
-    barcodeInput.current?.focus()
+    requestAnimationFrame(()=>barcodeInput.current?.scrollIntoView({block:'center'}))
   }
   const products=[...stock.values()].sort((a,b)=>Number(b.code===lastCode)-Number(a.code===lastCode))
   const visible=products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(filter.trim().toLowerCase()))
@@ -173,19 +231,20 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     <div className="tabs">{tabs.map((t,i)=>{
       const Icon=icons[i]
       return <button key={t} aria-pressed={tab===t}
-        onClick={()=>{if(t!==tab){select(t);show(false);warn('');tell('');search('');if(t!=='Buy stock')enter('')}}} disabled={saving||!!pending}><Icon size={19}/>{t}</button>
+        onClick={()=>{if(t!==tab){select(t);show(false);clearResult();search('');enter('');setQuote({units:'',cost:'',price:''});setLookup(false)}}} disabled={saving||!!pending}><Icon size={19}/>{t}</button>
     })}</div>
     <div className="shop-tools"><h2>{tab}</h2><button className="text-button" disabled={saving||!!pending} onClick={()=>{show(false);void refresh()}}><RefreshCw size={15}/>Refresh</button></div>
     <div className="shop-feedback" ref={feedback}>
     {error && <strong role="alert">{error}</strong>}
     {notice && <strong role="status">{notice}</strong>}
+    {changeDue!==undefined&&tab==='Checkout'&&<strong>Change to give · {money(changeDue)}</strong>}
     </div>
     {pending && <button className="button primary" disabled={saving} onClick={()=>send(pending.options,pending.trade)}>Retry the same entry safely</button>}
-    {tab==='Stock AI'?<Advisor events={data.events} report={result} currency={currency} buy={value=>{
+    {tab==='Stock AI'?<Advisor key={data.events.length} events={data.events} report={result} currency={currency} buy={value=>{
       select('Buy stock')
       restock(value)
-      requestAnimationFrame(()=>barcodeInput.current?.scrollIntoView({block:'center'}))
     }}/>:tab==='FDMS practice'?<Practice currency={currency}/>:tab==='Books'?<>
+      <DayReview journal={journal} money={money}/>
       <h2>All-time results · {currencyLabel(currency)}</h2>
       <div className="shop-grid">{Object.entries(metrics).map(([label,value])=><article key={label}>{label}<h2>{money(value)}</h2></article>)}</div>
       <p>Profit uses recorded expenses and checkout costs only. Standard invoices have no item costs. Funds combine all payment methods and exclude opening balances.</p>
@@ -198,34 +257,59 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
         </article>)}</details>)}
     </>:<fieldset disabled={saving||!!pending} className="stack">
       {tab!=='Expense' && <>
-        {camera?<Camera close={()=>show(false)} scan={value=>{
-          if(tab==='Checkout') add(value)
-          else {enter(value);show(false)}
-        }}/>:<button className="button secondary" onClick={()=>show(true)}><ScanLine size={20}/>Scan with camera</button>}
-        <label>Barcode or SKU<input ref={barcodeInput} placeholder={tab==='Buy stock'?'Optional · Auto-create a code':'Scan or type a code'} value={code} maxLength={64} onChange={e=>enter(e.target.value.trim())}
-          onKeyDown={e=>{if(e.key==='Enter'&&tab==='Checkout'){e.preventDefault();add(code)}}}/></label>
+        {tab==='Checkout'&&<div className="scan-switch" role="group" aria-label="Scan mode">
+          {['Sell','Price check'].map((label,i)=><button type="button" key={label} aria-pressed={lookup===(i===1)}
+            onClick={()=>{if(lookup!==(i===1)){show(false);clearResult();enter('');search('');setLookup(i===1)}}}>{label}</button>)}
+        </div>}
+        {lookup&&<small>Look up prices without changing the cart. Switch to Sell to finish a sale.</small>}
+        {camera?<Camera close={()=>show(false)} scan={value=>scan(value,lookup)}/>:
+          <button type="button" className="button secondary" onClick={()=>{clearResult();if(tab==='Checkout')enter('');show(true)}}><ScanLine size={20}/>Scan with camera</button>}
+        {viewed&&<div ref={info} style={{scrollMarginBottom:110}}><ProductInfo item={viewed} money={money} inCart={inCart} selling={tab==='Checkout'&&!lookup} owner={tab==='Buy stock'}/></div>}
+        <label>Barcode or SKU<input ref={barcodeInput} placeholder={tab==='Buy stock'?'Optional · Auto-create a code':'Scan or type a code'} value={code} maxLength={64}
+          onChange={e=>{
+            clearResult()
+            const value=e.target.value.trim()
+            if(stock.get(resolveCode(value,stock))!==product)setQuote({units:'',cost:'',price:''})
+            enter(value)
+          }}
+          onKeyDown={e=>{if(e.key==='Enter'&&code){e.preventDefault();scan(code,lookup)}}}/></label>
+        {tab==='Checkout'&&code&&!product&&/^[A-Za-z0-9._-]{1,64}$/.test(code)&&
+          <button className="text-button" onClick={()=>{select('Buy stock');restock(code);setLookup(false);search('')}}>Register this code in Buy stock</button>}
       </>}
       {tab==='Checkout'?<>
-        <button className="button secondary" disabled={!code} onClick={()=>add(code)}>Add to cart</button>
+        <button type="button" className="button secondary" disabled={!code} onClick={()=>scan(code,lookup)}>{lookup?'Check price':'Add to cart'}</button>
+        {!lookup&&<>
         <div className="basket">
           <h3>Current sale</h3>
           {!cart.length && <p>Scan a code or choose an item below.</p>}
           {cart.map(l=><div key={l.code} className="sale-line">
             <div><strong>{stock.get(l.code)?.name}</strong><small>{money(l.qty*(stock.get(l.code)?.price??0))}</small></div>
-            <button type="button" aria-label={'Subtract '+l.code} onClick={()=>update(cart.map(x=>x===l?{...l,qty:l.qty-1}:x).filter(x=>x.qty))}><Minus size={16}/></button>
+            <button type="button" aria-label={'Subtract '+l.code} onClick={()=>{clearResult();setCash('');update(cart.map(x=>x===l?{...l,qty:l.qty-1}:x).filter(x=>x.qty))}}><Minus size={16}/></button>
             <strong>{l.qty}</strong>
             <button type="button" aria-label={'Add '+l.code} onClick={()=>add(l.code)}><Plus size={16}/></button>
           </div>)}
-          <button className="button primary" disabled={!cart.length} onClick={()=>save({kind:'sale',lines:cart})}>Record sale · {money(total)}</button>
+          {cart.length>0&&<>
+            <label>Cash received (optional)<input inputMode="decimal" onFocus={()=>show(false)} value={cash} placeholder="Leave blank for exact payment" onChange={e=>setCash(e.target.value)}/></label>
+            {cash.trim()&&<strong className={enough?'change-ok':'plan-warning'} aria-live="polite">
+              {!Number.isFinite(tendered)?'Enter a valid cash amount.':enough?'Change · '+money(tendered-total):'Still due · '+money(total-tendered)}
+            </strong>}
+          </>}
+          <button className="button primary" disabled={!cart.length||!enough} onClick={()=>save({kind:'sale',lines:cart})}>Record sale · {money(total)}</button>
           <p>Paid sales only · No VAT or fiscal receipt. Don’t invoice the same sale again.</p>
         </div>
+        </>}
         <h3>Products · {products.length}</h3>
         {!products.length?<p>Use Buy stock to register your first product.</p>:
           <input type="search" aria-label="Find product" placeholder="Search by product or code" value={filter} onChange={e=>search(e.target.value)}/>}
         {!!products.length && !visible.length && <p>No matching products.</p>}
-        <div className="catalog">{visible.map(p=><button key={p.code} disabled={!p.qty} onClick={()=>add(p.code)}>
+        <div className="catalog">{visible.map(p=><button key={p.code} disabled={!lookup&&!p.qty} onClick={()=>{scan(p.code,lookup);if(lookup)requestAnimationFrame(()=>barcodeInput.current?.scrollIntoView({block:'center'}))}}>
           <div>{p.name}<small>{p.code} · {p.qty} left</small></div><strong>{money(p.price)}</strong></button>)}</div>
-      </>:<><form className="stack" key={tab+revision} noValidate onSubmit={e=>{
+      </>:<><form className="stack" key={JSON.stringify([tab,revision,formKey,product?.code])} noValidate
+        onInput={e=>{
+          if(tab!=='Buy stock')return
+          const fields=new FormData(e.currentTarget)
+          setQuote({units:String(fields.get('qty')),cost:String(fields.get('cost')),price:String(fields.get('price'))})
+        }} onSubmit={e=>{
         e.preventDefault()
         const values=new FormData(e.currentTarget)
         const field=(key:string)=>String(values.get(key)).trim()
@@ -254,16 +338,22 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
         const matches=products.filter(p=>p.name.toLowerCase()===name.toLowerCase())
         if(!code&&matches.length>1) return invalid('Several products have this name. Select the correct code from Stock on hand.','code')
         const existing=code?product:matches[0]
-        const sku=code||existing?.code||'SKU-'+crypto.randomUUID().slice(0,12).toUpperCase()
+        const sku=existing?.code||code||'SKU-'+crypto.randomUUID().slice(0,12).toUpperCase()
         save({kind:'purchase',code:sku,name:existing?.name??name,qty,cost,price})
       }}>
         {tab==='Expense'?<><label>Expense description<input required name="name" maxLength={100}/></label>
           <label>Amount paid<input required name="amount" inputMode="decimal"/></label></>:<>
-          <small>{product?product.name+' · '+product.qty+' already in stock':'No barcode? Leave it blank to create a code or restock by matching the name.'}</small>
+          {!product&&<small>{code?'New code. Enter the name and prices once to recognize it next time.':'No barcode? Leave it blank to create a code or restock by matching the name.'}</small>}
           <label>Product name<input key={product?.code??''} name="name" required readOnly={!!product} defaultValue={product?.name} maxLength={100}/></label>
           <label>Units purchased<input name="qty" type="number" min="1" max="9999" required/></label>
           <label>Cost per unit<input name="cost" inputMode="decimal" required/></label>
           <label>Selling price per unit<input key={product?.code??''} name="price" inputMode="decimal" required defaultValue={product?(product.price/100).toFixed(2):''}/></label>
+          {quotedCost>0&&quotedPrice>0&&<div className="price-preview" aria-live="polite">
+            {Number.isInteger(quotedUnits)&&quotedUnits>0&&quotedUnits<=9999&&<strong>Purchase total · {money(quotedUnits*quotedCost)}</strong>}
+            <p className={quotedPrice<=quotedCost?'plan-warning':''}>{quotedPrice>quotedCost?
+              money(quotedPrice-quotedCost)+' left per unit before other expenses.':quotedPrice===quotedCost?
+              'This price only covers the purchase cost.':money(quotedCost-quotedPrice)+' loss per unit at this price.'}</p>
+          </div>}
         </>}
         <button className="button primary" type="submit">{saving?'Saving…':tab==='Expense'?'Record paid expense':'Record paid purchase'}</button>
       </form>

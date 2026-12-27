@@ -1,8 +1,8 @@
-# BillPay Manager for Android 0.2.3
+# BillPay Manager for Android 0.2.4
 
 
 For manual Android sync on Cloudflare use the [D1 deployment](../cloud/d1/README.md). The D1 endpoint supports sync only.
-This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test023 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
+This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test024 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
 
 Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. Manual [cloud synchronization and ZIMRA sandbox](../cloud/README.md) require a separately configured server. There is no automatic backup, database encryption layer, live payment processing or production ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
 
@@ -30,3 +30,9 @@ The Android project is generated from pinned Capacitor packages. For subsequent 
 In POS & books, select Stock AI. Each product learns from up to 84 days of this business’s checkout records in the selected currency. Only paid POS sales have stock codes. The list ranks units sold over 28 days including today. The forecast uses completed days and skips dates without inventory. At least seven stocked days and three distinct selling days in the past 28 completed days are required. The model learns how much weight to put on matching weekdays versus recent average sales from earlier prediction errors. Order suggestions assume immediate delivery, no pending orders and unchanged purchase cost. No transactions are posted by the advisor.
 
 To test with existing sample history, keep the previous app. Sync the original first. In the new test app create an empty business with the identical name and use the same server and pairing key to download the records. Verify the counts before trading. Never use two divergent copies at once.
+
+## Counter tools
+
+In Checkout, Sell adds each scan to the cart and Price check displays products without changing the sale. A product must be registered in Buy stock with its actual barcode in the selected business and currency. The optional cash field checks the amount and calculates change. Only the sale total enters the books. The purchase form compares cost and selling price before saving. In Books, pick a date to review money in and out separately from the cost of units sold.
+
+In Stock AI, choose the forecast period and open Shopping list. Review the suggested quantities, add or remove products and compare the estimate with a buying budget. Copy the list before leaving. The clipboard version omits prices and the budget. A draft never changes inventory.

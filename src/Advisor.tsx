@@ -1,3 +1,4 @@
+import { ShoppingList } from './CounterTools'
 import { useMemo, useState } from 'react'
 import { ArrowRight, ChartNoAxesCombined } from 'lucide-react'
 import { amountText, todayInHarare, type Currency } from './domain'
@@ -63,6 +64,7 @@ export function Advisor({events,report,currency,buy}:{events:EventRow[];report:R
     </section>
     <div className="horizon"><strong>Forecast</strong><div>{([7,14,30] as const).map(n=>
       <button key={n} aria-pressed={n===days} onClick={()=>setDays(n)}>{n} days</button>)}</div></div>
+    <ShoppingList key={days} list={list} days={days} money={money} currency={currency}/>
     <div className="choices">{choices.map(([name,rows])=><button key={name} aria-pressed={filter===name}
       onClick={()=>setFilter(name)}>{name} · {rows.length}</button>)}</div>
     <input type="search" aria-label="Search forecasts" placeholder="Find a product or code" value={search} onChange={e=>setSearch(e.target.value)}/>

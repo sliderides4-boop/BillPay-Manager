@@ -1,3 +1,4 @@
+import './counter.test.mjs'
 import './forecast.test.mjs'
 import './books.test.mjs'
 import assert from 'node:assert/strict'
