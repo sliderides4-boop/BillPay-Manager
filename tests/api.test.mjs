@@ -1,3 +1,4 @@
+import './forecast.test.mjs'
 import './books.test.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'

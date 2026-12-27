@@ -15,9 +15,9 @@ patch(root+'AndroidManifest.xml',[
   ['<!-- Permissions -->','<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />']
 ])
 patch('android/app/build.gradle',[
-  ['release {','debug { applicationIdSuffix ".test022" }\n        release {'],
-  ['versionCode 1','versionCode 202'],
-  ['versionName "1.0"','versionName "0.2.2"']
+  ['release {','debug { applicationIdSuffix ".test023" }\n        release {'],
+  ['versionCode 1','versionCode 203'],
+  ['versionName "1.0"','versionName "0.2.3"']
 ])
 patch(root+'res/values/styles.xml',[
   ['<item name="android:background">@drawable/splash</item>',`<item name="windowSplashScreenBackground">#0B233E</item>
@@ -35,6 +35,6 @@ writeFileSync(root+'res/drawable/billpay.xml',`<vector xmlns:android="http://sch
 import {mkdirSync} from 'node:fs'
 mkdirSync('android/app/src/debug/res/values',{recursive:true})
 writeFileSync('android/app/src/debug/res/values/strings.xml',`<resources>
-  <string name="app_name">BillPay Test 0.2.2</string>
-  <string name="title_activity_main">BillPay Test 0.2.2</string>
+  <string name="app_name">BillPay Test 0.2.3</string>
+  <string name="title_activity_main">BillPay Test 0.2.3</string>
 </resources>`)

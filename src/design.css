@@ -125,3 +125,36 @@ body { font-variant-numeric:tabular-nums }
 .shop-feedback [role=alert] { background:#fff0e9; padding:12px; border-radius:12px }
 .shop input,.shop button { scroll-margin-bottom:110px }
 .shop .stack { min-width:0; grid-template-columns:minmax(0,1fr) }
+
+/* Trading navigation and on-device advice */
+.shop .tabs { grid-template-columns:repeat(6,minmax(0,1fr)) }
+.coach { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.coach .leader { background:var(--deep); color:white; border:0; gap:5px }
+.coach .leader strong,.coach .leader p { color:#cce8ec }
+.coach .leader strong { display:flex; gap:7px; align-items:center; font-size:.85rem }
+.coach .leader h3 { font-size:1.65rem; letter-spacing:-.03em; margin-top:7px }
+.coach .plan { border-top:1px solid #ffffff35; margin-top:10px; padding-top:12px; display:flex; gap:18px; font-size:.85rem }
+.coach .plan b { font-size:1.15rem; color:#85f2d6 }
+.coach .lesson { gap:8px }
+.coach .lesson strong { color:var(--green) }
+.coach .horizon,.coach .horizon div,.coach .choices { display:flex; align-items:center; flex-wrap:wrap; gap:4px }
+.coach .horizon { justify-content:space-between }
+.coach .choices button { flex:auto }
+.coach button[aria-pressed] { font-size:.79rem; padding:6px 9px; border-radius:11px; border:1px solid #d7e3e9; background:white; color:var(--ink); font-weight:700 }
+.coach button[aria-pressed=true] { color:white; background:var(--green); border-color:var(--green) }
+.coach input { width:100%; min-width:0; border:1px solid var(--line); padding:12px; border-radius:12px }
+.coach .figures { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; font-size:.76rem; color:var(--muted) }
+.coach b { display:block; font-size:1.2rem; color:var(--ink) }
+.coach .plan b { display:inline }
+.coach .reason { padding:12px; background:#f1f5f9; border-radius:12px; font-size:.9rem }
+.coach .reason p { margin-top:4px; color:#3b5061 }
+.coach .caution { background:#fff4df; color:#824509 }
+.coach .order { background:#e1f7ef; color:#076050 }
+.coach .insight details { padding:0; border:none; box-shadow:none; font-size:.85rem; color:var(--green) }
+.coach .insight summary { padding:5px 0 }
+@media(max-width:680px){
+  .shop .tabs { grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px }
+  .shop .tabs button { font-size:.74rem }
+  .coach button[aria-pressed] { padding-inline:6px }
+  .coach section { padding:14px }
+}

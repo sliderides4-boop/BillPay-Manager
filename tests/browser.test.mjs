@@ -171,7 +171,29 @@ test('owner can bill a customer and record a payment on mobile', { timeout: 80_0
     assert.equal(await detail.evaluate(el=>el.open),true)
     await detail.locator('summary').click()
   }
+  await button('Stock AI').click()
+  await page.locator('.leader').getByText('Tea',{exact:true}).waitFor()
+  await page.getByText(/1 sold · 2 left · 001/).waitFor()
+  await page.getByText(/checkout sales left US\$1.40/i).waitFor()
+  for(const width of [320,390,768,1280,390]){
+    await page.setViewportSize({width,height:844})
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+  }
+  for(const n of [14,30,7]){
+    await button(n+' days').click()
+    await page.locator('.figures').getByText('Next '+n+' days').first().waitFor()
+  }
+  await button('Avoid buying · 0').click()
+  await page.getByText(/No price or slow sales warnings/).waitFor()
+  await button('All · 2').click()
+  await page.getByLabel('Search forecasts').fill('001')
+  assert.equal(await page.locator('.insight').count(),1)
+  await page.getByText('See the numbers').click()
+  await page.getByText(/All time · 1 sold/).waitFor()
   await page.locator('.shop').getByRole('button',{name:'ZiG',exact:true}).click()
+  await button('Stock AI').click()
+  await button('Add your first product').click()
+  await page.getByLabel('Product name').waitFor()
   await button('Buy stock').click()
   await page.getByText(/Stock on hand · ZiG .* · 0/).waitFor()
   await button('FDMS practice').click()

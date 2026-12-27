@@ -1,4 +1,5 @@
-import { ScanLine, RefreshCw, Minus, Plus, Package, ShoppingCart, Wallet, BookOpen, FlaskConical } from 'lucide-react'
+import { Advisor } from './Advisor'
+import { ChartNoAxesCombined, ScanLine, RefreshCw, Minus, Plus, Package, ShoppingCart, Wallet, BookOpen, FlaskConical } from 'lucide-react'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { initialDevice, simulate, type Action } from './simulation'
 import { api, json, errorText, ApiError } from './api'
@@ -68,7 +69,7 @@ export function Shop({workspace}:{workspace:string}){
   </div>
 }
 
-const tabs=['Checkout','Buy stock','Expense','Books','FDMS practice'] as const
+const tabs=['Checkout','Buy stock','Expense','Books','Stock AI','FDMS practice'] as const
 function Register({workspace,currency,block}:{workspace:string;currency:Currency;block:(value:boolean)=>void}){
   const url='/books/'+currency
   const [data,setData]=useState<Source>()
@@ -167,7 +168,7 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
   }
   const products=[...stock.values()].sort((a,b)=>Number(b.code===lastCode)-Number(a.code===lastCode))
   const visible=products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(filter.trim().toLowerCase()))
-  const icons=[ShoppingCart,Package,Wallet,BookOpen,FlaskConical]
+  const icons=[ShoppingCart,Package,Wallet,BookOpen,ChartNoAxesCombined,FlaskConical]
   return <>
     <div className="tabs">{tabs.map((t,i)=>{
       const Icon=icons[i]
@@ -180,7 +181,11 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     {notice && <strong role="status">{notice}</strong>}
     </div>
     {pending && <button className="button primary" disabled={saving} onClick={()=>send(pending.options,pending.trade)}>Retry the same entry safely</button>}
-    {tab==='FDMS practice'?<Practice currency={currency}/>:tab==='Books'?<>
+    {tab==='Stock AI'?<Advisor events={data.events} report={result} currency={currency} buy={value=>{
+      select('Buy stock')
+      restock(value)
+      requestAnimationFrame(()=>barcodeInput.current?.scrollIntoView({block:'center'}))
+    }}/>:tab==='FDMS practice'?<Practice currency={currency}/>:tab==='Books'?<>
       <h2>All-time results · {currencyLabel(currency)}</h2>
       <div className="shop-grid">{Object.entries(metrics).map(([label,value])=><article key={label}>{label}<h2>{money(value)}</h2></article>)}</div>
       <p>Profit uses recorded expenses and checkout costs only. Standard invoices have no item costs. Funds combine all payment methods and exclude opening balances.</p>
