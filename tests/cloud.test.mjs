@@ -1,3 +1,4 @@
+import './catalog.test.mjs'
 import {localWorker} from './local-worker.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'

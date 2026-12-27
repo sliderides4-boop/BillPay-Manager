@@ -1,3 +1,5 @@
+import { ProductLookup, isRetail } from './ProductLookup'
+import { ArrowRight, Barcode, CircleCheck, Globe2, PlusCircle } from 'lucide-react'
 import { DayReview, ProductInfo } from './CounterTools'
 import { resolveCode } from './counter'
 import { Advisor } from './Advisor'
@@ -51,7 +53,7 @@ function Camera({scan,close}:{scan:(code:string)=>void; close:()=>void}) {
     void start()
     return ()=>{stopped=true; window.clearTimeout(timer); release()}
   },[])
-  return <div>{error?<p role="alert">{error}</p>:<><video ref={video} muted playsInline/><p>Move the barcode out of view before scanning it again.</p></>}
+  return <div>{error?<p role="alert">{error}</p>:<><div className="lens"><video ref={video} muted playsInline/><span aria-hidden="true"/></div><p>Centre one barcode in the frame. Move it away before scanning again.</p></>}
     <button className="button secondary" type="button" onClick={close}>Stop camera</button></div>
 }
 
@@ -81,6 +83,13 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
   const [tab,select]=useState<typeof tabs[number]>('Checkout')
   const [filter,search]=useState('')
   const [code,enter]=useState('')
+  const [online,setOnline]=useState(()=>{
+    try{return localStorage.getItem('catalog:'+workspace)!=='off'}catch{return true}
+  })
+  function toggleLookup(){
+    try{localStorage.setItem('catalog:'+workspace,online?'off':'on')}catch{/* session only */}
+    setOnline(!online)
+  }
   const [lookup,setLookup]=useState(false)
   const [lastScan,setScan]=useState('')
   const [formKey,resetForm]=useState(0)
@@ -147,7 +156,7 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     if(!stock.has(value)){
       enter(value)
       show(false)
-      warn('Unknown code in '+currencyLabel(currency)+'. Check the currency or register this product.')
+      if(!online||!isRetail(value))warn('Unknown code in '+currencyLabel(currency)+'. Check the currency or register this product.')
       return
     }
     if(checkOnly){
@@ -255,7 +264,7 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
           <small>{j.day} · {j.note}</small>
           <div>{i?'Dr '+j.debit+' / Cr '+j.credit:j.debit==='Funds'?'Received':'Paid out'} · <strong>{money(j.amount)}</strong></div>
         </article>)}</details>)}
-    </>:<fieldset disabled={saving||!!pending} className="stack">
+    </>:<fieldset disabled={saving||!!pending} className={'stack register-panel'+(tab==='Buy stock'?' receiving':'')}>
       {tab!=='Expense' && <>
         {tab==='Checkout'&&<div className="scan-switch" role="group" aria-label="Scan mode">
           {['Sell','Price check'].map((label,i)=><button type="button" key={label} aria-pressed={lookup===(i===1)}
@@ -263,18 +272,25 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
         </div>}
         {lookup&&<small>Look up prices without changing the cart. Switch to Sell to finish a sale.</small>}
         {camera?<Camera close={()=>show(false)} scan={value=>scan(value,lookup)}/>:
-          <button type="button" className="button secondary" onClick={()=>{clearResult();if(tab==='Checkout')enter('');show(true)}}><ScanLine size={20}/>Scan with camera</button>}
+          <button type="button" aria-label="Scan with camera" className="scan-action" onClick={()=>{clearResult();if(tab==='Checkout')enter('');show(true)}}>
+            <span><ScanLine size={26}/></span><div>Scan with camera<small>{tab==='Buy stock'?'Find a product name':lookup?'Look up a price':'Add to the current sale'}</small></div><ArrowRight size={19}/>
+          </button>}
         {viewed&&<div ref={info} style={{scrollMarginBottom:110}}><ProductInfo item={viewed} money={money} inCart={inCart} selling={tab==='Checkout'&&!lookup} owner={tab==='Buy stock'}/></div>}
-        <label>Barcode or SKU<input ref={barcodeInput} placeholder={tab==='Buy stock'?'Optional · Auto-create a code':'Scan or type a code'} value={code} maxLength={64}
+        <div className="code-line">
+          <label htmlFor="register-code">Barcode or SKU</label>
+          <button className="catalog-toggle" type="button" aria-pressed={online} onClick={toggleLookup}><Globe2 size={14}/>Auto-name {online?'on':'off'}</button>
+        </div>
+        <div className="code-entry"><Barcode aria-hidden="true" size={21}/><input id="register-code" ref={barcodeInput} placeholder={tab==='Buy stock'?'Optional · Auto-create a code':'Scan or type a code'} value={code} maxLength={64}
           onChange={e=>{
             clearResult()
             const value=e.target.value.trim()
             if(stock.get(resolveCode(value,stock))!==product)setQuote({units:'',cost:'',price:''})
             enter(value)
           }}
-          onKeyDown={e=>{if(e.key==='Enter'&&code){e.preventDefault();scan(code,lookup)}}}/></label>
+          onKeyDown={e=>{if(e.key==='Enter'&&code){e.preventDefault();scan(code,lookup)}}}/></div>
+        {tab==='Checkout'&&code&&!product&&<ProductLookup key={code} code={code} buying={false} online={online}/>}
         {tab==='Checkout'&&code&&!product&&/^[A-Za-z0-9._-]{1,64}$/.test(code)&&
-          <button className="text-button" onClick={()=>{select('Buy stock');restock(code);setLookup(false);search('')}}>Register this code in Buy stock</button>}
+          <button className="button secondary" onClick={()=>{select('Buy stock');restock(code);setLookup(false);search('')}}><PlusCircle size={17}/>Register this code in Buy stock</button>}
       </>}
       {tab==='Checkout'?<>
         <button type="button" className="button secondary" disabled={!code} onClick={()=>scan(code,lookup)}>{lookup?'Check price':'Add to cart'}</button>
@@ -343,21 +359,25 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
       }}>
         {tab==='Expense'?<><label>Expense description<input required name="name" maxLength={100}/></label>
           <label>Amount paid<input required name="amount" inputMode="decimal"/></label></>:<>
-          {!product&&<small>{code?'New code. Enter the name and prices once to recognize it next time.':'No barcode? Leave it blank to create a code or restock by matching the name.'}</small>}
-          <label>Product name<input key={product?.code??''} name="name" required readOnly={!!product} defaultValue={product?.name} maxLength={100}/></label>
-          <label>Units purchased<input name="qty" type="number" min="1" max="9999" required/></label>
-          <label>Cost per unit<input name="cost" inputMode="decimal" required/></label>
-          <label>Selling price per unit<input key={product?.code??''} name="price" inputMode="decimal" required defaultValue={product?(product.price/100).toFixed(2):''}/></label>
+          {product?<label>Product name<input name="name" required readOnly value={product.name}/></label>:
+            <ProductLookup key={code} code={code} buying online={online}/>}
+          <div className="receive-fields">
+            <label>Units purchased<input name="qty" type="number" inputMode="numeric" placeholder="0" min="1" max="9999" required/></label>
+            <label>Cost per unit<input name="cost" inputMode="decimal" placeholder="0.00" required/></label>
+            <label>Selling price per unit<input name="price" inputMode="decimal" placeholder="0.00" required defaultValue={product?(product.price/100).toFixed(2):''}/></label>
+          </div>
           {quotedCost>0&&quotedPrice>0&&<div className="price-preview" aria-live="polite">
             {Number.isInteger(quotedUnits)&&quotedUnits>0&&quotedUnits<=9999&&<strong>Purchase total · {money(quotedUnits*quotedCost)}</strong>}
+            {quotedPrice>quotedCost&&<span className="margin-tag">{((quotedPrice-quotedCost)/quotedPrice*100).toFixed(1)}% margin</span>}
             <p className={quotedPrice<=quotedCost?'plan-warning':''}>{quotedPrice>quotedCost?
               money(quotedPrice-quotedCost)+' left per unit before other expenses.':quotedPrice===quotedCost?
               'This price only covers the purchase cost.':money(quotedCost-quotedPrice)+' loss per unit at this price.'}</p>
           </div>}
         </>}
-        <button className="button primary" type="submit">{saving?'Saving…':tab==='Expense'?'Record paid expense':'Record paid purchase'}</button>
+        <button className="button primary" type="submit"><CircleCheck size={18}/>{saving?'Saving…':tab==='Expense'?'Record paid expense':'Record paid purchase'}</button>
+        {tab==='Buy stock'&&online&&<small className="privacy-note">Auto-name sends new retail barcodes to BillPay and Open Food Facts. Your costs and prices stay out of the lookup.</small>}
       </form>
-      {tab==='Buy stock' && <div className="stack">
+      {tab==='Buy stock' && <div className="stack stock-list">
         <h3>Stock on hand · {currencyLabel(currency)} · {products.length}</h3>
         {!products.length && <p>New products will appear here and at checkout.</p>}
         {products.length>0 && <input type="search" aria-label="Search stock" placeholder="Search name or code" value={filter} onChange={e=>search(e.target.value)}/>}

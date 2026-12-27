@@ -1,8 +1,8 @@
-# BillPay Manager for Android 0.2.4
+# BillPay Manager for Android 0.2.5
 
 
 For manual Android sync on Cloudflare use the [D1 deployment](../cloud/d1/README.md). The D1 endpoint supports sync only.
-This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test024 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
+This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test025 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
 
 Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. Manual [cloud synchronization and ZIMRA sandbox](../cloud/README.md) require a separately configured server. There is no automatic backup, database encryption layer, live payment processing or production ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
 
@@ -36,3 +36,9 @@ To test with existing sample history, keep the previous app. Sync the original f
 In Checkout, Sell adds each scan to the cart and Price check displays products without changing the sale. A product must be registered in Buy stock with its actual barcode in the selected business and currency. The optional cash field checks the amount and calculates change. Only the sale total enters the books. The purchase form compares cost and selling price before saving. In Books, pick a date to review money in and out separately from the cost of units sold.
 
 In Stock AI, choose the forecast period and open Shopping list. Review the suggested quantities, add or remove products and compare the estimate with a buying budget. Copy the list before leaving. The clipboard version omits prices and the budget. A draft never changes inventory.
+
+## Auto-name
+
+In POS & books → Buy stock, scan a barcode and check the editable name before entering quantity, purchase cost and selling price. The local product record wins. For a new valid retail barcode, Auto-name checks the BillPay Worker and Open Food Facts over HTTPS. Coverage varies by product. If the lookup fails, type the name once. Price check can identify a new product and transfer it to Buy stock. Disable Auto-name on the barcode row to skip online lookups. The setting applies to this workspace on this device. Manual sync remains separate.
+
+Public catalogue data © Open Food Facts contributors, ODbL. https://world.openfoodfacts.org/data

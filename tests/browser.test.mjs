@@ -173,7 +173,7 @@ test('owner can bill a customer and record a payment on mobile', { timeout: 80_0
   await page.evaluate(() => {
     const canvas=document.createElement('canvas')
     const stream=canvas.captureStream()
-    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>stream}})
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>stream}})
     HTMLMediaElement.prototype.play=async()=>{}
     window.BarcodeDetector=class { async detect(){return [{rawValue:'001'}]} }
     window.testStream=stream
@@ -246,6 +246,58 @@ test('owner can bill a customer and record a payment on mobile', { timeout: 80_0
   await button('New sale').click()
   await button('Buy stock').click()
   await page.getByText(/Stock on hand · ZiG .* · 0/).waitFor()
+  // Simulate an unregistered retail barcode with the same response shape as D1.
+  const catalogCalls=[]
+  await page.route('https://billpay-sync.sliderides4.workers.dev/billpay/v1/catalog/**',async route=>{
+    const request=route.request()
+    const code=request.url().split('/').pop()
+    catalogCalls.push(code)
+    assert.equal(request.method(),'GET')
+    assert.equal(request.headers().authorization,undefined)
+    if(code==='123456789012')await new Promise(r=>setTimeout(r,450))
+    const name=code==='3017620422003'?'Ferrero Nutella 400 g e':code==='123456789012'?'Sample tea':''
+    await route.fulfill({headers:{'access-control-allow-origin':'*'},json:{code,name}})
+  })
+  const sku=page.getByLabel('Barcode or SKU')
+  const nameInput=page.getByLabel('Product name')
+  const firstRequest=page.waitForRequest('**/catalog/123456789012')
+  await sku.fill('123456789012')
+  await firstRequest
+  await nameInput.fill('My shop name')
+  await button('Use suggestion').waitFor()
+  assert.equal(await nameInput.inputValue(),'My shop name')
+  await sku.fill('96385074')
+  await page.getByText('No catalogue match').waitFor()
+  assert.equal(await nameInput.inputValue(),'')
+  await button('Auto-name on').click()
+  await sku.fill('3017620422003')
+  await page.waitForTimeout(450)
+  assert.equal(catalogCalls.length,2)
+  await sku.fill('')
+  await button('Auto-name off').click()
+  await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>canvas.captureStream()}})
+    window.BarcodeDetector=class {async detect(){return [{rawValue:'3017620422003'}]}}
+  })
+  await button('Scan with camera').click()
+  await page.getByText('Name filled in').waitFor()
+  assert.equal(await nameInput.inputValue(),'Ferrero Nutella 400 g')
+  assert.equal(await sku.inputValue(),'3017620422003')
+  for(const width of [320,390,1024,1280,390]){
+    await page.setViewportSize({width,height:844})
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+  }
+  await page.getByLabel('Units purchased').fill('4')
+  await page.getByLabel('Cost per unit').fill('2.50')
+  await page.getByLabel('Selling price per unit').fill('4')
+  await button('Record paid purchase').click()
+  await page.getByText(/Added 4 × Ferrero Nutella 400 g/).waitFor()
+  await button('Scan with camera').click()
+  await page.locator('.product-info').getByText('4 in stock').waitFor()
+  assert.equal(await nameInput.inputValue(),'Ferrero Nutella 400 g')
+  assert.equal(await page.getByLabel('Selling price per unit').inputValue(),'4.00')
+  assert.deepEqual(catalogCalls,['123456789012','96385074','3017620422003'])
   await page.locator('.shop').getByRole('button',{name:'USD',exact:true}).click()
   await page.getByText('001 · 2 left').waitFor()
   await button('Home').click()
