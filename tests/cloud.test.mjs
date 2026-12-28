@@ -1,3 +1,4 @@
+import './paynow.test.mjs'
 import './fdms.test.mjs'
 import './catalog.test.mjs'
 import {localWorker} from './local-worker.mjs'

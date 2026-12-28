@@ -1,3 +1,4 @@
+import {owner,gateway,callback} from './paynow.mjs'
 import {catalog} from './catalog.mjs'
 import {extendsHistory} from '../records.mjs'
 import {validate} from '../validate.mjs'
@@ -22,18 +23,21 @@ async function read(db,head){
 
 async function sync(request,env){
   const path=new URL(request.url).pathname
+  if(path==='/owner'||path==='/owner/api')return owner(request,env)
+  if(path==='/payment/result')return callback(request,env)
+  if(path==='/payment/return')return new Response('BillPay Manager · Return to BillPay and check payment status. This page does not confirm payment.',{headers:{'Content-Type':'text/plain;charset=UTF-8','Cache-Control':'no-store'}})
   if(request.method==='GET'&&path.startsWith('/billpay/v1/catalog/'))return catalog(path.slice('/billpay/v1/catalog/'.length),env.SYNC)
   if(request.method==='GET'&&path==='/health'){
     if(!env.BILLPAY_NAME||!/^[a-f0-9]{64}$/.test(env.BILLPAY_TOKEN_SHA256??'')) return reply(503)
     await latest(env.SYNC)
     return reply(200)
   }
-  if(request.method!=='POST'||!/^\/billpay\/v1\/(head|push|pull|open|close|status|submit)$/.test(path)) return reply(404)
+  if(request.method!=='POST'||!/^\/billpay\/v1\/(head|push|pull|payment|open|close|status|submit)$/.test(path)) return reply(404)
   if(!env.BILLPAY_NAME||!/^[a-f0-9]{64}$/.test(env.BILLPAY_TOKEN_SHA256??'')) return reply(503)
   const auth=request.headers.get('Authorization')??''
   if(!equalHash(await digest(auth),env.BILLPAY_TOKEN_SHA256)) return reply(403)
   const action=path.split('/').pop()
-  if(!['head','push','pull'].includes(action)) return reply(503)
+  if(!['head','push','pull','payment'].includes(action)) return reply(503)
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json') return reply(415)
   if(Number(request.headers.get('Content-Length'))>maxBytes) return reply(413)
   let input
@@ -58,6 +62,7 @@ async function sync(request,env){
   if(action==='head') return reply(200,{version})
   if(input.version!==version) return reply(409)
   const old=current?await read(db,current):null
+  if(action==='payment')return gateway(env,new URL(request.url).origin,input,old)
   if(action==='pull') return old?reply(200,{records:old}):reply(409)
   try{
     validate(input.records)

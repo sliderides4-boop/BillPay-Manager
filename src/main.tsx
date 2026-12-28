@@ -1,3 +1,6 @@
+import {cue,Preferences} from './Feedback'
+import {OnlinePayments} from './OnlinePayments'
+import {Settings2,CreditCard} from 'lucide-react'
 import {Collections,CollectionShortcuts,type Section} from './CollectionPanel'
 import type {Receipt} from './collections'
 import {todayInHarare} from './domain'
@@ -19,7 +22,7 @@ import type { Bill, Business, Currency, Customer, Kind, Profile } from './domain
 import './styles.css'
 import './design.css'
 
-type View = 'collections' | 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop' | 'connections'
+type View = 'online' | 'preferences' | 'collections' | 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop' | 'connections'
 type ModalState = { type: 'customer'; customer?: Customer; next?: Kind } | { type: 'business' }
   | { type: 'document'; kind: Kind } | { type: 'detail'; bill: Bill }
 
@@ -34,6 +37,8 @@ const navigation: { view: View; name: string; icon: LucideIcon }[] = [
 ]
 
 const viewCopy: Record<View, [string, string]> = {
+  online: ['Paynow', 'Accept mobile money and cards for outstanding invoices.'],
+  preferences: ['Sounds & vibration','Choose the feedback you feel and hear.'],
   overview: ['Overview', 'See what you’ve billed, what’s been paid and what’s outstanding.'],
   collections: ['Collections','Track balances, match payments and follow up.'],
   invoices: ['Invoices', 'Issue invoices and keep track of payments.'],
@@ -60,6 +65,13 @@ function App() {
   const active = profile?.businesses.find(business => business.id === selected) ?? profile?.businesses[0]
 
   useEffect(() => { void session() }, [])
+  useEffect(()=>{
+    function tap(event:MouseEvent){
+      if(event.target instanceof Element&&event.target.closest('.nav-link,.dock button,.tabs button,.collect-bar button,.scan-switch button,.menu-toggle,.online-link,.currency-toggle button'))cue('tap')
+    }
+    document.addEventListener('click',tap,true)
+    return ()=>document.removeEventListener('click',tap,true)
+  },[])
 
   async function session() {
     setLoading(true)
@@ -178,6 +190,12 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
     void refresh()
   }
 
+  const groups:[string,View[]][]=[
+    ['Collect',['overview','collections',...(window.billpayDevice?.connect?['online' as const]:[])]],
+    ['Billing',['invoices','quotations','customers']],
+    ['Business',['shop','reports']],
+  ]
+  if(window.billpayDevice?.connect)groups.push(['Settings',['connections','preferences']])
   const [title, description] = viewCopy[view]
   const overviewReport = reports.find(report => report.currency === currency)
   const billed = overviewReport?.billed ?? 0
@@ -197,11 +215,14 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
       </div>
       <button className="small-sidebar-button" onClick={() => { setMenu(false); setModal({ type: 'business' }) }}><Plus size={15} /> Add business</button>
       <nav aria-label="Main navigation">
-        {navigation.map(({ view: name, name: text, icon: Icon }) => <button key={name} type="button"
-          onClick={() => go(name)} className={view === name ? 'nav-link active' : 'nav-link'}
-          aria-current={view === name ? 'page' : undefined}><Icon size={19} /> {text}</button>)}
-        {window.billpayDevice?.connect && <button type="button" className={view==='connections'?'nav-link active':'nav-link'}
-          onClick={()=>go('connections')}><Cloud size={19}/> Cloud &amp; ZIMRA</button>}
+        {groups.map(([label,items])=><div key={label} className="nav-section">
+          <span className="nav-group">{label}</span>
+          {items.map(name=>{
+            const Icon=navigation.find(n=>n.view===name)?.icon??(name==='preferences'?Settings2:name==='online'?CreditCard:Cloud)
+            return <button key={name} type="button" onClick={()=>go(name)} className={view===name?'nav-link active':'nav-link'}
+              aria-current={view===name?'page':undefined}><Icon size={19}/>{viewCopy[name][0]}</button>
+          })}
+        </div>)}
       </nav>
       <div className="sidebar-profile">
         <span className="profile-avatar">{profile.name.charAt(0).toUpperCase()}</span>
@@ -230,6 +251,8 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <ErrorMessage message={error} />
         <Success message={success} />
         {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
+        {view==='online'&&<OnlinePayments {...{workspace,bills,refresh}}/>}
+        {view==='preferences'&&<Preferences/>}
         {view === 'connections' && <Connections key={workspace} workspace={workspace} bills={bills} refresh={()=>void refresh()}/>}
         {view==='collections'&&<Collections key={currency} {...{currency,bills,receipts,customers,workspace,today,open,section,refresh}}
           select={s=>{select(s);window.scrollTo(0,0)}}/>}
@@ -257,6 +280,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
             </div>
           </section>
           <CollectionShortcuts switchTo={setCurrency} {...{bills,customers,currency,today}} select={s=>{select(s);go('collections')}}/>
+          {window.billpayDevice?.connect&&<button className="online-link" onClick={()=>go('online')}><CreditCard size={22}/><span><strong>Request a payment</strong><small>Paynow · Mobile money and cards</small></span><ArrowRight size={18}/></button>}
           <div className="actions" aria-label="Quick actions">
             <button disabled={busy} onClick={()=>issue('invoice')}><span><ReceiptText/></span>New invoice</button>
             <button onClick={()=>go('shop')}><span><ScanLine/></span>New sale</button>
@@ -304,7 +328,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
     <nav className="dock" aria-label="Quick navigation">
       {([{id:'overview',label:'Home',Icon:LayoutDashboard},{id:'shop',label:'POS',Icon:ShoppingBag},
          {id:'invoices',label:'Invoices',Icon:ReceiptText},{id:'customers',label:'Customers',Icon:Users},
-         {id:'reports',label:'Reports',Icon:BarChart3}] as const).map(({id,label,Icon})=>
+         {id:'collections',label:'Collect',Icon:CircleDollarSign}] as const).map(({id,label,Icon})=>
         <button key={id} aria-current={view===id?'page':undefined} onClick={()=>go(id)}><Icon size={21}/>{label}</button>)}
     </nav>
     {modal?.type === 'business' && <BusinessForm close={() => setModal(null)} saved={addBusiness} />}

@@ -33,6 +33,7 @@ test('local Worker enforces session, workspace and financial invariants', { time
   assert.equal(first.status, 201)
   assert.match(first.raw.headers.get('Set-Cookie'), /HttpOnly/i)
   assert.match(first.raw.headers.get('Set-Cookie'), /SameSite=Lax/i)
+  assert.match(first.raw.headers.get("Set-Cookie"), /Max-Age=2592000/i)
   const owner = { cookie: first.cookie, workspace: first.data.businesses[0].id }
   assert.equal((await call('/session', owner)).data.name, 'Grace')
   assert.equal((await call('/session')).status, 401)

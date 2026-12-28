@@ -1,3 +1,4 @@
+import {session,remember} from './session'
 import {Capacitor,registerPlugin} from '@capacitor/core'
 import {queueFor} from './reminder-data'
 import {digest} from '../worker/auth.ts'
@@ -44,7 +45,7 @@ export function reminderSettings(options){
     const db=new SQL.Database(await snapshot())
     try{
       const {workspace}=options
-      const hash=await digest(sessionStorage.getItem('session')||'')
+      const hash=await digest(await session())
       if(!db.exec('SELECT 1 FROM businesses b JOIN sessions s ON s.owner_id=b.owner_id WHERE b.id=? AND s.token_hash=? AND s.expires>?',[workspace,hash,Math.floor(Date.now()/1000)]).length)
         throw Error('Sign in again.')
       return await reminders.manage({...options,rows:queueFor(db,workspace)})
@@ -87,14 +88,15 @@ async function request(path,options){
     if(version>migrations.length) throw new Error('Update BillPay to open this database.')
     for(const script of migrations.slice(version)) db.exec(script)
     db.run('PRAGMA user_version='+migrations.length)
-    const device={token:sessionStorage.getItem('session')||''}
+    const device={token:await session()}
     const response=await app.fetch(new Request(new URL(path,location.origin),options),{DB:adapter(db),device})
     // Acknowledge writes only after the IndexedDB transaction has committed.
     if(response.status<500 && (options.method || version!==migrations.length)){
       const workspace=new Headers(options.headers).get('X-Workspace')
       await save(db,/^\/api\/(documents|customers|reconcile)(\/|$)/.test(path)?workspace:null)
-      sessionStorage.setItem('session',device.token)
+      if(device.token!==await session())await remember(device.token)
     }
+    if(response.status===401&&path==='/api/session')await remember('')
     return response
   }finally{db.close()}
 }
@@ -109,7 +111,7 @@ export async function connect(options){
     const db=new SQL.Database(await snapshot())
     try{
       db.run('PRAGMA foreign_keys=ON')
-      const result=await exchange(db,sessionStorage.getItem('session')||'',options)
+      const result=await exchange(db,await session(),options)
       if(options.command==='sync') await save(db,options.workspace)
       return result
     }finally{db.close()}
@@ -122,7 +124,7 @@ export async function fiscal(options){
     const SQL=await sqlite
     const db=new SQL.Database(await snapshot())
     try{
-      return await testDevice(db,sessionStorage.getItem('session')||'',options,params=>{
+      return await testDevice(db,await session(),options,params=>{
         if(!Capacitor.isNativePlatform()) throw Error('Use the Android app to connect a test device.')
         return plugin.exchange(params)
       },()=>snapshot(db.export()))

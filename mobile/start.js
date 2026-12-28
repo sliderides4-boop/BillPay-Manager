@@ -1,8 +1,10 @@
+import {cue} from './session'
 import { Capacitor } from '@capacitor/core'
 import { localRequest, connect, fiscal, reminderSettings } from './database'
 
 window.billpayDevice={request:localRequest,connect,fiscal}
 if(Capacitor.isNativePlatform()){
+  window.billpayDevice.cue=cue
   window.billpayDevice.reminders=reminderSettings
   window.billpayDevice.share=async (response,filename)=>{
     const {Filesystem,Directory}=await import('@capacitor/filesystem')

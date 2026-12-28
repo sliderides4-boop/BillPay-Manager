@@ -3,7 +3,8 @@ import {exportRecords,importRecords,empty} from '../cloud/records.mjs'
 import {books} from '../src/books.ts'
 import {digest} from '../worker/auth.ts'
 
-export async function exchange(db,token,{workspace,endpoint,secret,command,invoice}){
+export async function exchange(db,token,{workspace,endpoint,secret,command,invoice,operation,mode,ref}){
+  if(command==='payment'&&endpoint!=='https://billpay-sync.sliderides4.workers.dev')throw Error('Use the BillPay payment server.')
   const user=db.exec('SELECT b.name FROM businesses b JOIN sessions s ON b.owner_id=s.owner_id WHERE b.id=? AND s.token_hash=? AND s.expires>?',
     [workspace,await digest(token),Math.floor(Date.now()/1000)])
   if(!user.length) throw Error('Sign in again.')
@@ -31,11 +32,13 @@ export async function exchange(db,token,{workspace,endpoint,secret,command,invoi
         reply=await response.json()
       }
     }catch{throw Error('Connection interrupted. Check sync or FDMS status before retrying.')}
+    if(action==='payment'&&status!==200&&reply?.error)throw Error(reply.error)
     if(status!==200 || !reply?.ok) throw Error(status===409?'Conflict or unresolved submission. Records preserved. Review server history.':status===403?'Check the pairing key and business name.':'Service unavailable. Check configuration and sandbox status.')
     return reply
   }
   if(command!=='sync'){
     if(!last || last[1]!==hash) throw Error('Sync this workspace first.')
+    if(command==='payment')return JSON.stringify(await call('payment',{operation,mode,ref,invoice,version:hash}))
     return (await call(command,{invoice,version:hash})).message
   }
   const remote=await call('head')

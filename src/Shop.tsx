@@ -1,3 +1,4 @@
+import {cue} from './Feedback'
 import { ProductLookup, isRetail } from './ProductLookup'
 import { ArrowRight, Barcode, CircleCheck, Globe2, PlusCircle } from 'lucide-react'
 import { DayReview, ProductInfo } from './CounterTools'
@@ -187,7 +188,9 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
     tell('')
     try{
       await api(url,options,workspace)
+      if(trade.kind==='sale')cue('success')
     }catch(e){
+      if(trade.kind==='sale')cue('error')
       if(!(e instanceof ApiError) || e.status>=500) retry({options,trade})
       else retry(undefined)
       warn(errorText(e))
@@ -237,11 +240,14 @@ function Register({workspace,currency,block}:{workspace:string;currency:Currency
   const visible=products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(filter.trim().toLowerCase()))
   const icons=[ShoppingCart,Package,Wallet,BookOpen,ChartNoAxesCombined,FlaskConical]
   return <>
+    <div className="shop-nav">{['Trading','Books & tools'].map((group,index)=>
+    <div key={group}><span className="nav-group">{group}</span>
     <div className="tabs">{tabs.map((t,i)=>{
+      if(Math.floor(i/3)!==index)return null
       const Icon=icons[i]
       return <button key={t} aria-pressed={tab===t}
         onClick={()=>{if(t!==tab){select(t);show(false);clearResult();search('');enter('');setQuote({units:'',cost:'',price:''});setLookup(false)}}} disabled={saving||!!pending}><Icon size={19}/>{t}</button>
-    })}</div>
+    })}</div></div>)}</div>
     <div className="shop-tools"><h2>{tab}</h2><button className="text-button" disabled={saving||!!pending} onClick={()=>{show(false);void refresh()}}><RefreshCw size={15}/>Refresh</button></div>
     <div className="shop-feedback" ref={feedback}>
     {error && <strong role="alert">{error}</strong>}

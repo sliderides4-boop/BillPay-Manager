@@ -34,11 +34,11 @@ jobs:
         run: bash gradlew assembleDebug bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: BillPay-Manager-0.3.0-test-APK
+          name: BillPay-Manager-0.4.0-test-APK
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: BillPay-Manager-0.3.0-unsigned-AAB
+          name: BillPay-Manager-0.4.0-unsigned-AAB
           path: mobile/android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error

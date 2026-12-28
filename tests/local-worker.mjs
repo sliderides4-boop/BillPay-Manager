@@ -33,7 +33,7 @@ export async function localWorker(t, sync) {
   const { port } = socket.address()
   await new Promise((resolve, reject) => socket.close(error => error ? reject(error) : resolve()))
   const url = `http://127.0.0.1:${port}`
-  processHandle = spawn(process.execPath, [wrangler, 'dev', ...config, ...(sync?['--var','BILLPAY_NAME:'+sync.name,'--var','BILLPAY_TOKEN_SHA256:'+createHash('sha256').update('Bearer '+sync.key).digest('hex')]:[]), '--local', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0',
+  processHandle = spawn(process.execPath, [wrangler, 'dev', ...config, ...(sync?['--var','OWNER_SHA256:'+createHash('sha256').update('owner:'+(sync.owner??'disabled')).digest('hex'),'--var','BILLPAY_NAME:'+sync.name,'--var','BILLPAY_TOKEN_SHA256:'+createHash('sha256').update('Bearer '+sync.key).digest('hex')]:[]), '--local', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0',
     '--persist-to', directory], { env })
   let log = ''
   processHandle.stdout.on('data', chunk => { log += chunk })

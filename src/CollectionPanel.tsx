@@ -1,3 +1,4 @@
+import {cue} from './Feedback'
 import {useState,useEffect} from 'react'
 import {ArrowRight,BellRing,BookOpenCheck,ChevronRight,Clock3,Copy,Mail,MessageCircle,Search} from 'lucide-react'
 import {api,errorText,json} from './api'
@@ -108,10 +109,11 @@ function Match({currency,bills,customers,receipts,workspace,refresh,today,payer,
     try{
       await api('/reconcile',json({amount:cents,customer,currency,paymentDate:date,reference:ref,method,
         parts:parts.map(p=>({id:p.bill.id,paid:p.bill.paid,amount:p.amount}))}),workspace)
+      cue('success')
       tell(money(cents)+' matched to '+parts.map(p=>invoiceNo(p.bill)).join(', ')+'.')
       setAmount('');setRef('');setMemo('');choose('');setTarget('');check(false)
       await refresh()
-    }catch(e){warn(errorText(e));check(false)}
+    }catch(e){cue('error');warn(errorText(e));check(false)}
     finally{wait(false)}
   }
   const recent=receipts.filter(r=>r.currency===currency)

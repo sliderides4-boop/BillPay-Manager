@@ -29,4 +29,4 @@ export function equalHash(left: string, right: string) {
   return result === 0
 }
 
-export const sessionAge = 60 * 60 * 24 * 7
+export const sessionAge = 60 * 60 * 24 * 30

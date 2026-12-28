@@ -1,3 +1,4 @@
+import {cue} from './Feedback'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ArrowRight, CirclePlus, Download, Plus, Trash2 } from 'lucide-react'
@@ -210,14 +211,16 @@ export function DocumentDetail({ workspace, initialBill, close, changed }: {
     try {
       const amount = parseAmount(String(fields.amount))
       if (!Number.isInteger(amount) || amount <= 0 || amount > available) {
+        cue('error')
         setError('Enter a payment amount within the outstanding balance.')
         return
       }
       await api(`/documents/${bill.id}/payments`, json({ ...fields, amount, requestId: requestId.current }), workspace)
+      cue('success')
       setPaying(false)
       changed()
-      await refresh()
-    } catch (failure) { setError(errorText(failure)) }
+      await refresh().catch(()=>setError('Payment saved. Refresh the invoice to see the new balance.'))
+    } catch (failure) { cue('error'); setError(errorText(failure)) }
     finally { setBusy(false) }
   }
 

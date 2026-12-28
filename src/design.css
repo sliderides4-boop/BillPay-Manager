@@ -256,3 +256,32 @@ body { font-variant-numeric:tabular-nums }
 .fiscal select { width:100%; min-width:0 }
 .fiscal .stack label { min-width:0 }
 .fiscal .stack input:not([type=checkbox]) { font-size:1rem }
+
+/* Workspace and payment navigation */
+.nav-group{display:block;color:#567082;font-size:.67rem;font-weight:800;text-transform:uppercase;letter-spacing:.13em;margin:10px 10px 6px}
+.nav-section .nav-link{width:100%;min-height:44px}
+.sidebar-profile{padding-bottom:calc(8px + var(--safe-bottom))}
+.shop-nav{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.shop-nav .nav-group{margin-top:0}
+.shop .shop-nav .tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:3px}
+.shop .shop-nav .tabs button{min-height:48px;line-height:1.22}
+.online-link,.preference{display:grid;grid-template-columns:auto 1fr auto;width:100%;align-items:center;gap:14px;text-align:left;background:white;color:var(--ink);padding:16px 18px;border:1px solid var(--line);border-radius:16px}
+.online-link{background:#e5f5f1;border-color:#c9e9e3;color:#065d58;margin:16px 0}
+.online-link small,.preference small{display:block;font-size:.82rem;line-height:1.4;margin-top:3px;color:#486575}
+.online,.prefs{max-width:680px}
+.prefs{padding:20px}
+.preference{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:20px 0}
+.preference i{padding:3px;width:44px;border-radius:50px;background:#617684}
+.preference i:before{content:'';display:block;width:20px;height:20px;background:white;border-radius:50%}
+.preference[aria-checked=true] i{background:#007466}
+.preference[aria-checked=true] i:before{transform:translateX(18px)}
+.prefs .shop-row{margin:18px 0}
+.prefs p{line-height:1.5;color:#45616e;font-size:.88rem}
+.online .shop-row,.prefs .shop-row{display:flex;flex-wrap:wrap;gap:8px}
+.online .shop-row>*,.prefs .shop-row>*{flex:1 auto}
+.online select{min-width:0;width:100%}
+.online strong[role]{display:block;padding:15px;border-radius:12px;background:#e5f5f1;color:#065d58}
+.online strong[role=alert]{background:#fff2e8;color:#993e19}
+@media(max-width:820px){.shop-nav{grid-template-columns:1fr;gap:12px}.shop .shop-nav .tabs button{font-size:.76rem;flex-direction:column;gap:5px}}
+@media(prefers-reduced-motion:no-preference){.nav-link,.dock button,.online-link,.tabs button,.button{transition:transform .14s,background-color .14s}
+.nav-link:active,.dock button:active,.online-link:active,.tabs button:active,.button:active{transform:scale(.97)}}

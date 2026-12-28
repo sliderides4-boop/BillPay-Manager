@@ -53,13 +53,13 @@ public class ReminderPlugin extends Plugin {
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return gen.generateKey();
     }
-    private static String seal(String plain,String workspace) throws Exception {
+    static synchronized String seal(String plain,String workspace) throws Exception {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE,key());
         c.updateAAD(workspace.getBytes(UTF_8));
         return Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+Base64.encodeToString(c.doFinal(plain.getBytes(UTF_8)),Base64.NO_WRAP);
     }
-    private static String unseal(String secret,String workspace) throws Exception {
+    static synchronized String unseal(String secret,String workspace) throws Exception {
         int split=secret.indexOf('.');
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(secret.substring(0,split),Base64.NO_WRAP)));
