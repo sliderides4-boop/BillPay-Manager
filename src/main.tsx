@@ -37,7 +37,7 @@ const navigation: { view: View; name: string; icon: LucideIcon }[] = [
 ]
 
 const viewCopy: Record<View, [string, string]> = {
-  online: ['Linkwa', 'Collect USD by mobile money or card. Minimum US$1.'],
+  online: ['SmileCash', 'Direct ZB wallet checkout for invoices.'],
   preferences: ['Sounds & vibration','Choose the feedback you feel and hear.'],
   overview: ['Overview', 'See what you’ve billed, what’s been paid and what’s outstanding.'],
   collections: ['Collections','Track balances, match payments and follow up.'],
@@ -280,7 +280,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
             </div>
           </section>
           <CollectionShortcuts switchTo={setCurrency} {...{bills,customers,currency,today}} select={s=>{select(s);go('collections')}}/>
-          {window.billpayDevice?.connect&&<button className="online-link" onClick={()=>go('online')}><CreditCard size={22}/><span><strong>Request a payment</strong><small>Linkwa · Mobile money and cards</small></span><ArrowRight size={18}/></button>}
+          {window.billpayDevice?.connect&&<button className="online-link" onClick={()=>go('online')}><CreditCard size={22}/><span><strong>Request a payment</strong><small>SmileCash · ZB wallet</small></span><ArrowRight size={18}/></button>}
           <div className="actions" aria-label="Quick actions">
             <button disabled={busy} onClick={()=>issue('invoice')}><span><ReceiptText/></span>New invoice</button>
             <button onClick={()=>go('shop')}><span><ScanLine/></span>New sale</button>

@@ -1,8 +1,8 @@
-# BillPay Manager for Android 0.4.1
+# BillPay Manager for Android 0.4.2
 
 
-For manual Android sync on Cloudflare use the [D1 deployment](../cloud/d1/README.md). The D1 endpoint also hosts the Linkwa console.
-This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test041 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
+For manual Android sync on Cloudflare use the [D1 deployment](../cloud/d1/README.md). The D1 endpoint also hosts the SmileCash console.
+This is a single-device test build for sample data. The debug APK installs as zw.co.ikmsoftwares.billpay.test042 alongside the previous app. It starts with its own empty storage. Do not uninstall the old app or clear its data. The Android workflow creates an installable debug APK and an unsigned release bundle. The debug signing key can change with the runner, so incompatible updates may require uninstalling and losing the test records. Keep real records outside this app.
 
 Android runs the same React screens and Hono routes with an embedded SQLite adapter. IndexedDB stores one database in the app WebView. Cloud sync and the legacy [server sandbox](../cloud/README.md) require a server. Direct Android test-device registration works independently. There is no automatic backup, database encryption layer or production ZIMRA connection. Clearing storage or uninstalling removes the records. Use a current Android System WebView. Camera permission is requested on scanning. Manual codes work without the camera. PDF sharing uses the Android share sheet.
 
@@ -65,15 +65,14 @@ Optional automatic email uses your verified Resend sender and a domain-restricte
 
 The first email is due on or after the due date, then at least seven days apart, up to four accepted messages per invoice. Paid invoices leave the queue. Address changes remove approval. Provider acceptance does not prove delivery. Review rejected or uncertain messages with the provider. Ambiguous sends are held against automatic repetition. Use manual follow-up after checking. The schedule, sending key and provider status are local to this installation. Use test data only until physical device and email delivery testing are complete.
 
-## Version 0.4.1
+## Version 0.4.2
 
 Sign in once per installation for up to 30 days. The Android Keystore protects the saved session. Use Sign out before sharing your phone. Settings → Sounds & vibration lets you preview both outcomes and mute each type of feedback. Navigation taps follow Android haptic settings.
 
 Keep the old installation. Sync the original business first. Create an empty matching business on the new installation and sync it using the same origin and phone pairing key. Verify balances and history before continuing. Android Keystore material, fiscal device identity, notification setup and accounts stay on their original phone installation. Do not register an existing device again.
 
-Open Linkwa for USD invoices with at least US$1 outstanding. ZiG billing, sales and other manual payment methods remain available.
+Open SmileCash for USD or ZiG invoices with at least one currency unit outstanding. Other manual payment methods, debt tracking, inventory and ZIMRA sandbox remain available.
 
-- Basic links let you copy invoice details, create a link in Linkwa, and paste it back to copy a message for the payer. Confirm the recipient and amount before sharing. Verify payment from your own Linkwa dashboard, then reconcile manually using the exact Linkwa reference. No subscription key is needed. Never collect the same invoice through both flows.
-- For API checkout, configure the owner console first. Enter the phone pairing key in Android and choose Sync & load. Select an invoice and create a single-use link. Open it or copy the link. After the payer returns, check status. For a missing callback, enter the payment reference from Linkwa. A completed test never reduces the balance. For a verified live payment, confirm the date and record it once, then sync. A paid checkout is distinct from settlement to your wallet.
+Configure ZB sandbox merchant credentials in the owner console. In Android enter the phone pairing key and choose Sync & load. Select an invoice and create a checkout request. Open or share the secure ZB link. The payer completes wallet approval directly on ZB, never inside BillPay. After return, check status. A completed sandbox payment never reduces the balance. Live checkout remains locked until actual authenticated provider status and hosted checkout have been verified. Retired-provider history is preserved; resolve any existing links before creating a new live payment for the same invoice.
 
-Keep one device in charge of posting payments. If a payment is uncertain, review the original request before sending another link. Verify all flows using sandbox credentials before enabling real payments.
+Keep one device in charge of posting payments. If a payment is uncertain, review the original request before sending another link. Verify all flows before enabling real payments.

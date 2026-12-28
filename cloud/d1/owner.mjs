@@ -20,20 +20,19 @@ button,summary{cursor:pointer;font-weight:650}button{font-size:14px;color:#0d394
 <form id="access" autocomplete="off"><label>Owner access key<input type="password" id="token" required maxlength="80" autocomplete="off"></label><button class="primary">Unlock console</button></form>
 <p>Locks after 15 minutes of inactivity.</p></section>
 <div hidden id="panel"><div class="row"><div><small>Payment settings</small><h1 id="business"></h1></div><button id="logout">Lock console</button></div>
-<div class="grid"><section><small>01 &nbsp; / &nbsp; Hosted checkout</small><h2>Linkwa Zimbabwe</h2>
-<p>Collect mobile money and card payments in USD. <a href="https://linkwa.co.zw/register" target="_blank" rel="noreferrer">Register with Linkwa ↗</a></p>
+<div class="grid"><section><small>01 &nbsp; / &nbsp; Direct wallet checkout</small><h2>SmileCash · ZB Smile&amp;Pay</h2>
+<p>Collect invoice payments directly via ZB's gateway. <a href="https://zbnet.zb.co.zw/wallet_sandbox_merchant/login" target="_blank" rel="noreferrer">Open sandbox merchant portal ↗</a> · <a href="https://zbnet.zb.co.zw/merchant_gateway/" target="_blank" rel="noreferrer">Merchant onboarding ↗</a></p>
 <form id="config" autocomplete="off">
-<div class="pair"><label>Currency<select id="currency"><option>USD</option></select></label><label>Environment<select id="mode"><option value="test">Sandbox</option><option value="live">Live</option></select></label></div>
-<label>Developer API key<input id="key" autocomplete="new-password" type="password" placeholder="sk_sandbox_…" required minlength="16" maxlength="312"></label>
-<p>In Linkwa, open Dev API and create your app. Use its sandbox key for free tests. Live checkout requires the Developer plan. BillPay uses the key only for payment links and status checks. <a href="https://linkwa.co.zw/developer-apps/docs" target="_blank" rel="noreferrer">API guide ↗</a></p>
-<label>Webhook signing secret (optional)<input id="webhook" autocomplete="new-password" type="password" minlength="12" maxlength="512"></label>
-<p>For automatic updates, add this endpoint in Linkwa and paste the matching signing secret above.</p>
-<p class="info" id="callback"></p>
-<label><input id="verify" type="checkbox" required>I checked the environment and payout destination in Linkwa.</label>
+<div class="pair"><label>Currency<select id="currency"><option>USD</option><option value="ZWG">ZiG · ZWG</option></select></label><label>Environment<select id="mode"><option value="test">Sandbox</option><option value="live" id="liveMode" disabled>Live (locked)</option></select></label></div>
+<label>Merchant API key<input id="key" autocomplete="new-password" type="password" required minlength="8" maxlength="512"></label>
+<label>Merchant API secret<input id="secret" autocomplete="new-password" type="password" required minlength="8" maxlength="512"></label>
+<p>Configure credentials from the same ZB merchant environment. BillPay uses server-to-server authentication; the payer approves on ZB's secure page. <a href="https://smileandpay.zb.co.zw/documentation" target="_blank" rel="noreferrer">Official API documentation ↗</a></p>
+<p class="info">Sandbox never posts a real payment. Live remains locked until the actual ZB sandbox status response and checkout have been verified.</p>
+<label><input id="verify" type="checkbox" required>I checked the environment and my settlement destination.</label>
 <button class="primary" id="save">Save sandbox key</button></form></section>
-<div><section><small>02 &nbsp; / &nbsp; Active integrations</small><h2>Payment channels</h2><div id="channels"></div><p>Saving replaces the selected currency’s setup. Existing requests keep their original credentials for status checks. Keys are never displayed.</p></section>
-<details><summary>Use Linkwa Basic for free</summary><p>Choose Basic links in the Android app. Copy your invoice details, create the payment link in Linkwa, then verify the payment in Linkwa and reconcile it manually. No API key is needed. Transaction fees may apply.</p><a href="https://linkwa.co.zw/faqs" target="_blank" rel="noreferrer">Plans and fees ↗</a></details>
-<details><summary>ZIMRA · Test preparation</summary><p>FDMS approval is separate from Linkwa.</p><ol><li>Register a test device and confirm the taxpayer and branch details.</li><li>Use Cloud &amp; ZIMRA on Android to test opening a day, receipts and closure.</li><li>Before submission, complete credit and debit notes, QR and signature checks. Collect validation results and proof of error-free closure. These steps are still outstanding.</li></ol><a href="https://fdmsops.zimra.co.zw/fdms-public/add-device" rel="noreferrer" target="_blank">ZIMRA test device ↗</a></details></div></div>
+<div><section><small>02 &nbsp; / &nbsp; Active integrations</small><h2>Payment channels</h2><div id="channels"></div><p>Saving replaces the selected currency's setup. Existing requests keep their original credentials for status checks. Keys are never displayed.</p></section>
+<details><summary>Previous provider history</summary><p>New older-provider checkouts are disabled. Existing links may still accept payments. Resolve them in the original merchant dashboard before requesting a new live payment for the same invoice.</p><div id="legacy"></div></details>
+<details><summary>ZIMRA · Test preparation</summary><p>FDMS approval is separate from SmileCash.</p><ol><li>Register a test device and confirm the taxpayer and branch details.</li><li>Use Cloud &amp; ZIMRA on Android to test opening a day, receipts and closure.</li><li>Before submission, complete credit and debit notes, QR and signature checks. Collect validation results and proof of error-free closure. These steps are still outstanding.</li></ol><a href="https://fdmsops.zimra.co.zw/fdms-public/add-device" rel="noreferrer" target="_blank">ZIMRA test device ↗</a></details></div></div>
 <section><div class="row"><h2>Recent requests</h2><button id="refresh">Refresh activity</button></div><p>Last 60 requests. Check status and record verified payments in BillPay on Android.</p><div id="orders" class="scroll"></div></section></div></main>
 <script nonce="${nonce}">
 const el=id=>document.getElementById(id)
@@ -59,15 +58,18 @@ function render(data){
  el('login').hidden=true
  el('panel').hidden=false
  el('business').textContent=data.business
- el('callback').textContent=location.origin+'/payment/result'
+ el('liveMode').disabled=!data.liveAllowed
+ el('liveMode').textContent=data.liveAllowed?'Live':'Live (locked)'
+ const legacy=el('legacy');legacy.replaceChildren()
+ for(const order of data.legacyOrders??[])add(legacy,'p','Invoice '+order.number+' · '+order.currency+' · '+order.status+' · '+(order.remote??'Unconfirmed'))
  const list=el('channels')
  list.replaceChildren()
  if(!data.channels.length)add(list,'p','API checkout is off. Use a sandbox key to test.')
  for(const item of data.channels){
   const card=add(list,'div','')
   card.className='line'
-  add(card,'strong',item.currency+' · '+item.mode.toUpperCase()+' · Linkwa')
-  add(card,'p',item.webhookEnabled?'Signed webhook enabled':'Return checks and manual reference lookup')
+  add(card,'strong',item.currency+' · '+item.mode.toUpperCase()+' · SmileCash')
+  add(card,'p','Authenticated transaction status checks')
   add(card,'button','Disable '+item.currency).onclick=()=>{if(confirm('Stop new '+item.currency+' requests?'))call({action:'disable',currency:item.currency})}
  }
  const box=el('orders')
@@ -75,7 +77,7 @@ function render(data){
  if(!data.orders.length){add(box,'p','No payment requests yet.');return}
  const table=add(box,'table','')
  const header=add(table,'tr','')
- for(const label of ['Created','Invoice','Amount','Mode','Status','Linkwa reference'])add(header,'th',label)
+ for(const label of ['Created','Invoice','Amount','Mode','Status','ZB transaction reference'])add(header,'th',label)
  for(const o of data.orders){
   const row=add(table,'tr','')
   for(const value of [new Date(o.created).toLocaleString(),o.number,o.currency+' '+(o.amount/100).toFixed(2),o.mode,o.status,o.remote||'—'])add(row,'td',value)
@@ -105,15 +107,15 @@ async function call(input){
 }
 el('access').onsubmit=e=>{e.preventDefault();token=el('token').value.trim();el('token').value='';call({action:'view'})}
 el('refresh').onclick=()=>call({action:'view'})
-el('mode').onchange=()=>{el('verify').checked=false;const live=el('mode').value==='live';el('key').placeholder=live?'sk_live_…':'sk_sandbox_…';el('save').textContent=live?'Enable live checkout':'Save sandbox key'}
+el('mode').onchange=()=>{el('verify').checked=false;const live=el('mode').value==='live';el('save').textContent=live?'Enable live checkout':'Save sandbox key'}
 el('currency').onchange=el('mode').onchange
 el('config').onsubmit=e=>{
  e.preventDefault()
  const live=el('mode').value==='live'
  if(live&&!confirm('Enable LIVE payment requests for '+el('currency').value+'?'))return
  const data={action:'save',liveConfirmed:live}
- for(const field of ['key','webhook','currency','mode'])data[field]=el(field).value.trim()
- el('key').value='';el('webhook').value=''
+ for(const field of ['key','secret','currency','mode'])data[field]=el(field).value.trim()
+ el('key').value='';el('secret').value=''
  call(data)
 }
 </script></html>`
