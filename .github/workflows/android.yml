@@ -23,6 +23,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm ci && npm ci --prefix mobile
+      - run: javac -d /tmp/reminder-policy mobile/ReminderPolicy.java tests/ReminderPolicyTest.java && java -cp /tmp/reminder-policy zw.co.ikmsoftwares.billpay.ReminderPolicyTest
       - run: node --test tests/cloud.test.mjs
       - run: npx vite build --mode android --config mobile/vite.config.js
       - run: npx playwright install --with-deps chromium
@@ -33,11 +34,11 @@ jobs:
         run: bash gradlew assembleDebug bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: BillPay-Manager-0.2.6-test-APK
+          name: BillPay-Manager-0.3.0-test-APK
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: BillPay-Manager-0.2.6-unsigned-AAB
+          name: BillPay-Manager-0.3.0-unsigned-AAB
           path: mobile/android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error

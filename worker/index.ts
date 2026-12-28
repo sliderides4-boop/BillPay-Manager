@@ -1,3 +1,4 @@
+import {methods,normal} from '../src/collections'
 import { books, TradeError, type EventRow } from '../src/books'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
@@ -314,6 +315,11 @@ protectedApi.post('/documents/:id/payments', async c => {
   }
   const reference = singleLine(form.reference, 'a payment reference', 150, false)
   const requestHash = await digest(JSON.stringify({ documentId: bill.id, amount, paymentDate, reference }))
+  if(reference){
+    const match=await c.env.DB.prepare('SELECT id FROM payments WHERE business_id=? AND request_id=?')
+      .bind(businessId,'match:'+await digest(normal(reference))+':0').first()
+    if(match) return c.json({error:'This transaction was already reconciled.'},409)
+  }
   const payment = { id: crypto.randomUUID(), amount, payment_date: paymentDate, reference }
   try {
     await c.env.DB.prepare(`
@@ -345,6 +351,64 @@ protectedApi.get('/documents/:id/pdf', async c => {
   c.header('Content-Type', 'application/pdf')
   c.header('Content-Disposition', `attachment; filename="${documentNumber(bill)}.pdf"`)
   return c.body(new Uint8Array(bytes))
+})
+
+protectedApi.get('/receipts',async c=>{
+  const {results}=await c.env.DB.prepare(`SELECT p.id,p.document_id,p.amount,p.payment_date,p.reference,
+    (p.request_id LIKE 'match:%') AS matched,d.number,d.currency,d.customer_id
+    FROM payments p JOIN documents d ON d.id=p.document_id AND d.business_id=p.business_id
+    WHERE p.business_id=? ORDER BY p.payment_date DESC,p.rowid DESC`).bind(c.get('workspace').businessId).all()
+  return c.json(results)
+})
+
+// A statement credit is one indivisible transaction, even when split over several invoices.
+// Its stable first request ID is the uniqueness guard across retries, devices and D1 batches.
+protectedApi.post('/reconcile',async c=>{
+  const form=await body(c)
+  const business=c.get('workspace').businessId
+  const currency=choice(form.currency,'currency',currencies)
+  const customer=id(form.customer)
+  const method=choice(form.method,'payment method',methods)
+  const ref=singleLine(form.reference,'a unique transaction reference',100)
+  const paymentDate=date(form.paymentDate,'payment date')
+  const amount=integer(form.amount,'payment amount',1,maxBill)
+  if(paymentDate>todayInHarare()) throw new InputError('Use a payment date through today.')
+  if(!Array.isArray(form.parts)||!form.parts.length||form.parts.length>30) throw new InputError('Select 1–30 invoices.')
+  const parts=form.parts.map(raw=>{
+    const p=object(raw)
+    return {id:id(p.id),amount:integer(p.amount,'allocated amount',1,maxBill),paid:integer(p.paid,'previous balance',0,maxBill)}
+  })
+  if(new Set(parts.map(p=>p.id)).size!==parts.length||parts.reduce((n,p)=>n+p.amount,0)!==amount)
+    throw new InputError('Allocate the entire payment once.')
+  const prefix='match:'+await digest(normal(ref))+':'
+  const hash=await digest(JSON.stringify({customer,currency,method,ref,paymentDate,amount,parts}))
+  const previous=()=>c.env.DB.prepare('SELECT request_hash FROM payments WHERE business_id=? AND request_id=?').bind(business,prefix+'0').first<{request_hash:string}>()
+  const duplicate=(h:string)=>h===hash?c.json({saved:true,replay:true}):c.json({error:'That reference is already recorded. Review payment history.'},409)
+  const prior=await previous()
+  if(prior) return duplicate(prior.request_hash)
+  const {results}=await c.env.DB.prepare(`SELECT id,paid,total,issue_date FROM documents WHERE business_id=? AND customer_id=? AND currency=? AND kind='invoice'`)
+    .bind(business,customer,currency).all<Pick<Bill,'id'|'paid'|'total'|'issue_date'>>()
+  for(const p of parts){
+    const bill=results.find(b=>b.id===p.id)
+    if(!bill||bill.issue_date>paymentDate||bill.paid!==p.paid||p.amount>bill.total-bill.paid)
+      return c.json({error:'Check the customer, currency, invoice dates and current balances.'},409)
+  }
+  const {results:old}=await c.env.DB.prepare('SELECT reference,request_id FROM payments WHERE business_id=?').bind(business).all<{reference:string;request_id:string}>()
+  if(old.some(p=>normal(p.request_id.startsWith('match:')?p.reference.slice(p.reference.indexOf(' · ')+3):p.reference)===normal(ref)))
+    return c.json({error:'This reference is already in payment history.'},409)
+  try{
+    // A stale balance produces zero, violating payments.amount and rolling back the entire batch.
+    await c.env.DB.batch(parts.map((p,i)=>c.env.DB.prepare(`
+      INSERT INTO payments(id,business_id,document_id,amount,payment_date,reference,request_id,request_hash)
+      VALUES(?,?,?,CASE WHEN (SELECT paid FROM documents WHERE business_id=? AND id=?)=? THEN ? ELSE 0 END,?,?,?,?)
+    `).bind(crypto.randomUUID(),business,p.id,business,p.id,p.paid,p.amount,paymentDate,method+' · '+ref,prefix+i,hash)))
+    return c.json({saved:true},201)
+  }catch(error){
+    const found=await previous()
+    if(found)return duplicate(found.request_hash)
+    if(/constraint/i.test(String(error))) return c.json({error:'Balances changed. Reload before matching.'},409)
+    throw error
+  }
 })
 
 protectedApi.get('/reports', async c => {

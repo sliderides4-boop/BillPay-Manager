@@ -1,3 +1,6 @@
+import {Collections,CollectionShortcuts,type Section} from './CollectionPanel'
+import type {Receipt} from './collections'
+import {todayInHarare} from './domain'
 import { Connections } from './Connections'
 import { Shop } from './Shop'
 import { StrictMode, useEffect, useState } from 'react'
@@ -16,12 +19,13 @@ import type { Bill, Business, Currency, Customer, Kind, Profile } from './domain
 import './styles.css'
 import './design.css'
 
-type View = 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop' | 'connections'
+type View = 'collections' | 'overview' | 'invoices' | 'quotations' | 'customers' | 'reports' | 'shop' | 'connections'
 type ModalState = { type: 'customer'; customer?: Customer; next?: Kind } | { type: 'business' }
   | { type: 'document'; kind: Kind } | { type: 'detail'; bill: Bill }
 
 const navigation: { view: View; name: string; icon: LucideIcon }[] = [
   { view: 'overview', name: 'Overview', icon: LayoutDashboard },
+  { view: 'collections', name: 'Collections', icon: CircleDollarSign },
   { view: 'invoices', name: 'Invoices', icon: ReceiptText },
   { view: 'quotations', name: 'Quotations', icon: ClipboardList },
   { view: 'customers', name: 'Customers', icon: Users },
@@ -31,6 +35,7 @@ const navigation: { view: View; name: string; icon: LucideIcon }[] = [
 
 const viewCopy: Record<View, [string, string]> = {
   overview: ['Overview', 'See what you’ve billed, what’s been paid and what’s outstanding.'],
+  collections: ['Collections','Track balances, match payments and follow up.'],
   invoices: ['Invoices', 'Issue invoices and keep track of payments.'],
   quotations: ['Quotations', 'Prepare pricing and validity dates for your customers.'],
   customers: ['Customers', 'Manage the billing details you use on your documents.'],
@@ -89,6 +94,13 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
 }) {
   const workspace = business.id
   const [view, setView] = useState<View>('overview')
+  const [receipts,setReceipts]=useState<Receipt[]>([])
+  const [section,select]=useState<Section>('Debts')
+  const [today,setDay]=useState(()=>todayInHarare())
+  useEffect(()=>{
+    const clock=setInterval(()=>setDay(todayInHarare()),60000)
+    return ()=>clearInterval(clock)
+  },[])
   const [bills, setBills] = useState<Bill[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [reports, setReports] = useState<Report[]>([])
@@ -109,15 +121,17 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
     setBusy(true)
     setError('')
     try {
-      const [nextBills, nextCustomers, nextReports] = await Promise.all([
+      const [nextBills, nextCustomers, nextReports, nextReceipts] = await Promise.all([
         api<Bill[]>('/documents', { signal }, workspace),
         api<Customer[]>('/customers', { signal }, workspace),
         api<Report[]>('/reports', { signal }, workspace),
+        api<Receipt[]>('/receipts', {signal},workspace),
       ])
       if (signal?.aborted) return
       setBills(nextBills)
       setCustomers(nextCustomers)
       setReports(nextReports)
+      setReceipts(nextReceipts)
     } catch (failure) {
       if (signal?.aborted) return
       if (failure instanceof ApiError && failure.status === 401) signedOut()
@@ -206,7 +220,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
       <main className="content">
         <div className="page-heading">
           <div><h1>{title}</h1><p>{view==='overview' ? 'Welcome back, '+shortName+'.' : description}</p></div>
-          {view==='overview' && <div className="currency-toggle" role="group" aria-label="Snapshot currency">
+          {(view==='overview'||view==='collections') && <div className="currency-toggle" role="group" aria-label="Snapshot currency">
             {currencies.map(code=><button key={code} aria-pressed={currency===code} onClick={()=>setCurrency(code)}>{code==='USD'?'USD':'ZiG'}</button>)}
           </div>}
           {view === 'customers' && <button className="button primary" onClick={() => setModal({ type: 'customer' })}><Plus size={18} /> Add customer</button>}
@@ -217,6 +231,8 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <Success message={success} />
         {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
         {view === 'connections' && <Connections key={workspace} workspace={workspace} bills={bills} refresh={()=>void refresh()}/>}
+        {view==='collections'&&<Collections key={currency} {...{currency,bills,receipts,customers,workspace,today,open,section,refresh}}
+          select={s=>{select(s);window.scrollTo(0,0)}}/>}
         {view === 'shop' && <Shop key={workspace} workspace={workspace} />}
         {view === 'overview' && <>
           <section className="balance" aria-label="All-time invoice activity">
@@ -240,9 +256,10 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
               <div>Received<strong>{busy?'…':amountText(overviewReport?.received??0,currency)}</strong></div>
             </div>
           </section>
+          <CollectionShortcuts switchTo={setCurrency} {...{bills,customers,currency,today}} select={s=>{select(s);go('collections')}}/>
           <div className="actions" aria-label="Quick actions">
-            <button onClick={()=>go('shop')}><span><ScanLine/></span>New sale</button>
             <button disabled={busy} onClick={()=>issue('invoice')}><span><ReceiptText/></span>New invoice</button>
+            <button onClick={()=>go('shop')}><span><ScanLine/></span>New sale</button>
             <button disabled={busy} onClick={()=>issue('quote')}><span><ClipboardList/></span>New quotation</button>
             <button onClick={()=>setModal({type:'customer'})}><span><ContactRound/></span>Add customer</button>
           </div>

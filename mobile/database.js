@@ -1,5 +1,8 @@
 import {Capacitor,registerPlugin} from '@capacitor/core'
+import {queueFor} from './reminder-data'
+import {digest} from '../worker/auth.ts'
 const plugin=registerPlugin('FdmsTest')
+const reminders=registerPlugin('BillPayReminders')
 import initSqlJs from 'sql.js'
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url'
 import initial from '../migrations/0001_initial.sql?raw'
@@ -22,6 +25,30 @@ async function snapshot(bytes){
     const op=bytes?store.put(bytes,'database'):store.get('database')
     tx.oncomplete=()=>resolve(op.result)
     tx.onabort=()=>reject(tx.error)
+  })
+}
+
+// Pause the old queue before committing any new balances. A crash between commits
+// leaves sending paused until this workspace is next opened, never using stale amounts.
+async function save(db,workspace){
+  if(!workspace||!Capacitor.isNativePlatform())return snapshot(db.export())
+  await reminders.manage({workspace,action:'pause'})
+  await snapshot(db.export())
+  try{await reminders.manage({workspace,action:'replace',rows:queueFor(db,workspace)})}
+  catch{/* Next read reconstructs a paused queue. The accounting transaction already committed. */}
+}
+
+export function reminderSettings(options){
+  return navigator.locks.request('billpay-device-db',async()=>{
+    const SQL=await sqlite
+    const db=new SQL.Database(await snapshot())
+    try{
+      const {workspace}=options
+      const hash=await digest(sessionStorage.getItem('session')||'')
+      if(!db.exec('SELECT 1 FROM businesses b JOIN sessions s ON s.owner_id=b.owner_id WHERE b.id=? AND s.token_hash=? AND s.expires>?',[workspace,hash,Math.floor(Date.now()/1000)]).length)
+        throw Error('Sign in again.')
+      return await reminders.manage({...options,rows:queueFor(db,workspace)})
+    }finally{db.close()}
   })
 }
 
@@ -64,7 +91,8 @@ async function request(path,options){
     const response=await app.fetch(new Request(new URL(path,location.origin),options),{DB:adapter(db),device})
     // Acknowledge writes only after the IndexedDB transaction has committed.
     if(response.status<500 && (options.method || version!==migrations.length)){
-      await snapshot(db.export())
+      const workspace=new Headers(options.headers).get('X-Workspace')
+      await save(db,/^\/api\/(documents|customers|reconcile)(\/|$)/.test(path)?workspace:null)
       sessionStorage.setItem('session',device.token)
     }
     return response
@@ -82,7 +110,7 @@ export async function connect(options){
     try{
       db.run('PRAGMA foreign_keys=ON')
       const result=await exchange(db,sessionStorage.getItem('session')||'',options)
-      if(options.command==='sync') await snapshot(db.export())
+      if(options.command==='sync') await save(db,options.workspace)
       return result
     }finally{db.close()}
   })

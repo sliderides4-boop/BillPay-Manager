@@ -36,8 +36,8 @@ export function Auth({ onAuth }: { onAuth: (profile: Profile) => void }) {
       <Brand />
       <div className="auth-pitch">
         <span className="pitch-label"><i /> USD &amp; ZiG · ZIMBABWE</span>
-        <h1>Your business, in balance.</h1>
-        <p>Sell products, send invoices and follow your cash flow in one workspace.</p>
+        <h1>Know who owes you.</h1>
+        <p>Issue invoices, match payments and follow up on overdue balances. Keep sales, stock and books together.</p>
       </div>
       <span className="auth-footer">BillPay Manager · Zimbabwe</span>
     </section>

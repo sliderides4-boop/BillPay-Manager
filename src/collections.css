@@ -1,0 +1,56 @@
+.collect-home { margin-top:14px; overflow:hidden }
+.debt-lead,.collect-bar button,.collector .ledger-line,.ages button,.collector button.match-note {
+  border:0; background:white; color:var(--ink); font-weight:700; min-width:0; overflow-wrap:anywhere
+}
+.debt-lead,.collector .ledger-line { width:100%; text-align:left; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0 }
+.debt-lead { padding:16px 20px; color:#123a4f }
+.debt-lead svg,.collect-bar svg { color:var(--green); flex:none }
+.collect-home small,.collector small { display:block; font-weight:500; font-size:.8rem; color:#526a7b; line-height:1.45; margin-top:3px }
+.collect-bar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:white; padding:5px; border-radius:16px; border:1px solid var(--line) }
+.collect-home .collect-bar { border-radius:0; border:0; border-top:1px solid var(--line) }
+.collect-bar button { border-radius:12px; min-height:49px; padding:9px 3px; display:flex; justify-content:center; align-items:center; gap:7px; font-size:.9rem }
+.collect-bar button[aria-pressed=true] { background:#10344c; color:white }
+.collect-bar button[aria-pressed=true] svg { color:#7ee9cd }
+.collect-bar button:hover:not([aria-pressed=true]),.collector .ledger-line[aria-pressed=true] { background:#e6f6f2 }
+.shop.collector { max-width:800px; margin-inline:auto }
+.collector .age-card .shop-tools>div+div,.collector .ledger-line>strong { text-align:right }
+.collector .late,.collector .late h2,.collector .late small { color:#a23620 }
+.collector .shop-tools>* { min-width:0 }
+.age-strip { display:flex; height:8px; overflow:hidden; border-radius:8px }
+.age-strip i { background:#0b8e78 }
+.age-strip i:nth-child(2) { background:#4182bf }
+.age-strip i:nth-child(3) { background:#efa44c }
+.age-strip i:nth-child(4) { background:#dd6530 }
+.age-strip i:last-child { background:#a93319 }
+.ages { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px }
+.ages button { text-align:left; background:#f2f6fa; border-radius:10px; padding:9px; font-size:.9rem }
+.ages button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--green); background:#e6f6f2 }
+.debtor-search { display:flex; align-items:center; gap:10px; border:1px solid var(--line); background:white; padding:0 14px; border-radius:14px }
+.debtor-search input { flex:1; min-width:0; border:none; min-height:48px; font-size:1rem }
+.collector details.account { padding:6px 16px }
+.account summary { display:grid; grid-template-columns:minmax(0,1fr) auto 18px; align-items:center; gap:8px }
+.account summary::-webkit-details-marker { display:none }
+.account[open] summary svg { transform:rotate(90deg) }
+.account .stack { padding:14px 0; border-top:1px solid var(--line) }
+.collector .ledger-line { border-bottom:1px solid var(--line); font-size:.92rem }
+.collector .ledger-line span { flex:1 }
+.collector input,.collector label,.collector select { min-width:0; max-width:100% }
+.collector input[type=file] { margin-top:14px; display:block }
+.collector .match-note,.collector button.match-note,.collector .reminder-copy { background:#e4f6f1; color:#124c43; border-radius:12px; padding:14px; text-align:left; display:grid; gap:8px }
+.collector .match-note.caution { background:#fff1d8; color:#79380a }
+.collector .reminder-copy { line-height:1.6; font-size:.96rem; user-select:text }
+.match-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.collector .queue { max-height:260px; overflow:auto }
+.share-line { display:flex; gap:6px; flex-wrap:wrap }
+.collector .button { white-space:normal; text-decoration:none; text-align:center }
+.collector .check-label input { flex:none }
+@media(max-width:600px) {
+ .collect-bar button { flex-direction:column; font-size:.793rem; gap:5px }
+ .debt-lead { padding:14px }
+ .ages { grid-template-columns:repeat(2,minmax(0,1fr)) }
+ .ages button:last-child { grid-column:span 2 }
+ .ages button:last-child { display:flex; justify-content:space-between; align-items:center }
+ .collector .age-card h2 { font-size:1.14rem }
+ .match-grid { grid-template-columns:minmax(0,1fr) }
+}
+.currency-notice { width:100%; background:#fff5e2; color:#784213; border:0; font-weight:700; text-align:left; font-size:.85rem; padding:12px 18px }

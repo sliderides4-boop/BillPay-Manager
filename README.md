@@ -1,5 +1,7 @@
 # BillPay Manager
 
+Home opens with invoice balances and the Debts, Reconcile and Reminders tools. See [Collections](mobile/README.md#collections) for statement import, Android notifications and opt-in reminder emails.
+
 [Cloudflare D1 setup for Android sync](cloud/d1/README.md)
 
 See [Android test builds](mobile/README.md) for setup and storage limits and [POS and accounting](docs/zimbabwe-business-edition.md) for the trading workflow.

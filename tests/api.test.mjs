@@ -1,3 +1,4 @@
+import './collections.test.mjs'
 import './counter.test.mjs'
 import './forecast.test.mjs'
 import './books.test.mjs'
@@ -138,6 +139,28 @@ test('local Worker enforces session, workspace and financial invariants', { time
   ])
   assert.equal((await call('/reports', studio)).data[0].outstanding, 3465)
   assert.deepEqual((await call('/reports', outsider)).data, [])
+  const creditBill=async()=> (await call('/documents',{...owner,body:{...invoice,requestId:requestId(),vat:false}})).data
+  const [a,b]=[await creditBill(),await creditBill()]
+  const credit={customer:customer.data.id,currency:'USD',paymentDate:'2025-02-03',amount:3500,method:'EcoCash',reference:'ABC-992',
+    parts:[{id:a.id,amount:3000,paid:0},{id:b.id,amount:500,paid:0}]}
+  const apply=(body,who=owner)=>call('/reconcile',{...who,body})
+  assert.equal((await apply(credit,studio)).status,409)
+  assert.equal((await apply(credit,outsider)).status,409)
+  for(const change of [{currency:'ZWG'},{paymentDate:'2024-12-01'},{reference:'Test transfer'},{parts:[credit.parts[0],{...credit.parts[1],id:quote.data.id}]},
+    {parts:[credit.parts[0],{...credit.parts[1],id:fresh.data.id}]},{parts:[credit.parts[0],{...credit.parts[1],paid:1}]}])
+    assert.equal((await apply({...credit,...change})).status,409)
+  assert.equal((await call('/documents/'+a.id,owner)).data.bill.paid,0)
+  assert.equal((await apply({...credit,amount:2000})).status,400)
+  assert.equal((await apply(credit)).status,201)
+  assert.equal((await apply(credit)).status,200)
+  assert.equal((await apply({...credit,reference:'abc-992',amount:500,parts:[{id:b.id,paid:500,amount:500}]})).status,409)
+  assert.equal((await call('/documents/'+b.id+'/payments',{...owner,body:{...payment,reference:'abc-992',requestId:requestId()}})).status,409)
+  assert.equal((await call('/documents/'+b.id,owner)).data.bill.paid,500)
+  const history=(await call('/receipts',owner)).data.filter(r=>r.matched)
+  assert.equal(history.length,2)
+  assert.equal(history.reduce((n,r)=>n+r.amount,0),3500)
+  assert.deepEqual((await call('/receipts',outsider)).data,[])
+  assert.equal((await call('/books/USD',owner)).data.payments.reduce((n,p)=>n+p.amount,0),6965)
   assert.equal((await call('/logout', { cookie: owner.cookie, body: {} })).status, 200)
   assert.equal((await call('/session', owner)).status, 401)
   const login = await call('/login', { body: { email: first.data.email.toUpperCase(), password } })

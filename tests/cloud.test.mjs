@@ -134,3 +134,26 @@ for(const backend of ['Node','D1']) test(backend+' exchanges isolated records an
     assert.deepEqual((await result.json()).records,records)
   }
 })
+
+import {queueFor} from '../mobile/reminder-data.js'
+test('reminder queue respects business, current contact, partial payments and settlement',async t=>{
+  const SQL=await init()
+  const db=new SQL.Database()
+  t.after(()=>db.close())
+  db.exec(readFileSync('migrations/0001_initial.sql','utf8'))
+  db.run("INSERT INTO owners VALUES('o','Owner','o@example.test','salt','hash')")
+  db.run("INSERT INTO businesses(id,owner_id,name) VALUES('w','o','Studio')")
+  db.run("INSERT INTO customers VALUES('c','w','Amy','amy@example.test','','','2026-01-01')")
+  db.run("INSERT INTO documents VALUES('d','w','c','invoice',1,'USD','2026-01-01','2026-01-10','Studio','Amy','','','[]','',1000,0,0,1000,0,'req','hash')")
+  const queue=()=>queueFor(db,'w')
+  assert.equal(queueFor(db,'other').length,0)
+  assert.equal(queue()[0].email,'amy@example.test')
+  assert.equal(queue()[0].due,'2026-01-10')
+  assert.match(queue()[0].text,/10\.00/)
+  db.run("INSERT INTO payments VALUES('p','w','d',250,'2026-01-06','','p1','hash')")
+  assert.match(queue()[0].text,/7\.50/)
+  db.run("UPDATE customers SET email='new@example.test'")
+  assert.equal(queue()[0].email,'new@example.test')
+  db.run("INSERT INTO payments VALUES('q','w','d',750,'2026-01-07','','p2','hash')")
+  assert.equal(queue().length,0)
+})
