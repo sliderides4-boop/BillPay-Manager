@@ -28,7 +28,7 @@ button,summary{cursor:pointer;font-weight:650}button{font-size:14px;color:#0d394
 <label>Merchant API secret<input id="secret" autocomplete="new-password" type="password" required minlength="8" maxlength="512"></label>
 <p>Configure credentials from the same ZB merchant environment. BillPay uses server-to-server authentication; the payer approves on ZB's secure page. <a href="https://smileandpay.zb.co.zw/documentation" target="_blank" rel="noreferrer">Official API documentation ↗</a></p>
 <p class="info">Sandbox never posts a real payment. Live remains locked until the actual ZB sandbox status response and checkout have been verified.</p>
-<label><input id="verify" type="checkbox" required>I checked the environment and my settlement destination.</label>
+<label><input id="verify" type="checkbox" required>I checked the environment and settlement destination. Live is for the approved merchant's own invoices only, not other shops.</label>
 <button class="primary" id="save">Save sandbox key</button></form></section>
 <div><section><small>02 &nbsp; / &nbsp; Active integrations</small><h2>Payment channels</h2><div id="channels"></div><p>Saving replaces the selected currency's setup. Existing requests keep their original credentials for status checks. Keys are never displayed.</p></section>
 <details><summary>Previous provider history</summary><p>New older-provider checkouts are disabled. Existing links may still accept payments. Resolve them in the original merchant dashboard before requesting a new live payment for the same invoice.</p><div id="legacy"></div></details>
