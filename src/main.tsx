@@ -37,7 +37,7 @@ const navigation: { view: View; name: string; icon: LucideIcon }[] = [
 ]
 
 const viewCopy: Record<View, [string, string]> = {
-  online: ['Paynow', 'Accept mobile money and cards for outstanding invoices.'],
+  online: ['Linkwa', 'Collect USD by mobile money or card. Minimum US$1.'],
   preferences: ['Sounds & vibration','Choose the feedback you feel and hear.'],
   overview: ['Overview', 'See what you’ve billed, what’s been paid and what’s outstanding.'],
   collections: ['Collections','Track balances, match payments and follow up.'],
@@ -251,7 +251,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
         <ErrorMessage message={error} />
         <Success message={success} />
         {error && <button type="button" className="text-button" onClick={() => refresh()}>Retry loading workspace</button>}
-        {view==='online'&&<OnlinePayments {...{workspace,bills,refresh}}/>}
+        {view==='online'&&<OnlinePayments {...{workspace,bills,refresh}} reconcile={()=>{setCurrency('USD');select('Reconcile');go('collections')}}/>}
         {view==='preferences'&&<Preferences/>}
         {view === 'connections' && <Connections key={workspace} workspace={workspace} bills={bills} refresh={()=>void refresh()}/>}
         {view==='collections'&&<Collections key={currency} {...{currency,bills,receipts,customers,workspace,today,open,section,refresh}}
@@ -280,7 +280,7 @@ function Workspace({ profile, business, switchWorkspace, addBusiness, signedOut 
             </div>
           </section>
           <CollectionShortcuts switchTo={setCurrency} {...{bills,customers,currency,today}} select={s=>{select(s);go('collections')}}/>
-          {window.billpayDevice?.connect&&<button className="online-link" onClick={()=>go('online')}><CreditCard size={22}/><span><strong>Request a payment</strong><small>Paynow · Mobile money and cards</small></span><ArrowRight size={18}/></button>}
+          {window.billpayDevice?.connect&&<button className="online-link" onClick={()=>go('online')}><CreditCard size={22}/><span><strong>Request a payment</strong><small>Linkwa · Mobile money and cards</small></span><ArrowRight size={18}/></button>}
           <div className="actions" aria-label="Quick actions">
             <button disabled={busy} onClick={()=>issue('invoice')}><span><ReceiptText/></span>New invoice</button>
             <button onClick={()=>go('shop')}><span><ScanLine/></span>New sale</button>

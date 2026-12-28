@@ -3,7 +3,7 @@ import {exportRecords,importRecords,empty} from '../cloud/records.mjs'
 import {books} from '../src/books.ts'
 import {digest} from '../worker/auth.ts'
 
-export async function exchange(db,token,{workspace,endpoint,secret,command,invoice,operation,mode,ref}){
+export async function exchange(db,token,{workspace,endpoint,secret,command,invoice,operation,mode,ref,reference}){
   if(command==='payment'&&endpoint!=='https://billpay-sync.sliderides4.workers.dev')throw Error('Use the BillPay payment server.')
   const user=db.exec('SELECT b.name FROM businesses b JOIN sessions s ON b.owner_id=s.owner_id WHERE b.id=? AND s.token_hash=? AND s.expires>?',
     [workspace,await digest(token),Math.floor(Date.now()/1000)])
@@ -38,7 +38,7 @@ export async function exchange(db,token,{workspace,endpoint,secret,command,invoi
   }
   if(command!=='sync'){
     if(!last || last[1]!==hash) throw Error('Sync this workspace first.')
-    if(command==='payment')return JSON.stringify(await call('payment',{operation,mode,ref,invoice,version:hash}))
+    if(command==='payment')return JSON.stringify(await call('payment',{provider:'linkwa',operation,mode,ref,reference,invoice,version:hash}))
     return (await call(command,{invoice,version:hash})).message
   }
   const remote=await call('head')

@@ -15,9 +15,9 @@ patch(root+'AndroidManifest.xml',[
   ['<!-- Permissions -->','<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />']
 ])
 patch('android/app/build.gradle',[
-  ['release {','debug { applicationIdSuffix ".test040" }\n        release {'],
-  ['versionCode 1','versionCode 400'],
-  ['versionName "1.0"','versionName "0.4.0"']
+  ['release {','debug { applicationIdSuffix ".test041" }\n        release {'],
+  ['versionCode 1','versionCode 401'],
+  ['versionName "1.0"','versionName "0.4.1"']
 ])
 patch(root+'res/values/styles.xml',[
   ['<item name="android:background">@drawable/splash</item>',`<item name="windowSplashScreenBackground">#0B233E</item>
@@ -35,8 +35,8 @@ writeFileSync(root+'res/drawable/billpay.xml',`<vector xmlns:android="http://sch
 import {mkdirSync} from 'node:fs'
 mkdirSync('android/app/src/debug/res/values',{recursive:true})
 writeFileSync('android/app/src/debug/res/values/strings.xml',`<resources>
-  <string name="app_name">BillPay Test 0.4.0</string>
-  <string name="title_activity_main">BillPay Test 0.4.0</string>
+  <string name="app_name">BillPay Test 0.4.1</string>
+  <string name="title_activity_main">BillPay Test 0.4.1</string>
 </resources>`)
 
 // Native test-device bridge. Keep credentials out of Capacitor debug logs.

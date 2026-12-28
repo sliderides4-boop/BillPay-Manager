@@ -141,7 +141,7 @@ function Match({currency,bills,customers,receipts,workspace,refresh,today,payer,
         <label>Amount received ({currency})<input inputMode="decimal" placeholder="0.00" value={amount} onChange={e=>{reset();setAmount(e.target.value)}}/></label>
         <label>Received on<input type="date" value={date} max={today} onChange={e=>{reset();setDate(e.target.value);setTarget('')}}/></label>
       </div>
-      <label>Payment method<select value={method} onChange={e=>{reset();setMethod(e.target.value)}}>{methods.map(m=><option key={m}>{m}</option>)}</select></label>
+      <label>Payment method<select value={method} onChange={e=>{reset();setMethod(e.target.value)}}>{methods.filter(m=>m!=='Linkwa'||currency==='USD').map(m=><option key={m}>{m}</option>)}</select></label>
       <label>Transaction reference<input placeholder="Unique transfer or receipt ID" maxLength={100} value={ref} onChange={e=>{reset();setRef(e.target.value);setMemo('')}}/></label>
       {memo&&<p>{memo}</p>}
       {found.length>0?<div className="match-note caution"><strong>Reference already recorded</strong>{found.map(p=><div key={p.id}>{invoiceNo(p)} · {amountText(p.amount,p.currency)} · {p.payment_date}</div>)}<p>Check payment history. No new payment will be added.</p></div>:<>

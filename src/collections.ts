@@ -1,7 +1,7 @@
 import type {Bill,Currency,Customer,Payment} from './domain.ts'
 
 export type Receipt=Payment & {document_id:string;customer_id:string;currency:Currency;number:number;matched:number}
-export const methods=['Bank','EcoCash','OneMoney','Paynow','Cash','Card','Other'] as const
+export const methods=['Bank','EcoCash','OneMoney','Linkwa','Cash','Card','Other'] as const
 export type Method=typeof methods[number]
 export const invoiceNo=(b:{number:number})=>'INV-'+String(b.number).padStart(4,'0')
 export const remaining=(b:Bill)=>b.total-b.paid

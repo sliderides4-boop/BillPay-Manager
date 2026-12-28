@@ -80,7 +80,7 @@ export function Fiscal({workspace}:{workspace:string}){
       <summary>FDMS submission checklist</summary>
       <p>{profile?'Test device linked.':'Link a test device first.'} Record the device model, software version, taxpayer and branch details. Keep the activation key private.</p>
       <p>Collect validated test invoices, credit and debit notes, QR verification, signatures and an error-free day closure. This build supports test invoices. Practice adjustments stay offline.</p>
-      <p>Production approval is outstanding. Keep Paynow credentials and customer records out of submission materials.</p>
+      <p>Production approval is outstanding. Keep Linkwa credentials and customer records out of submission materials.</p>
     </details>
     <details>
       <summary>Live registration through TaRMS</summary>

@@ -369,6 +369,7 @@ protectedApi.post('/reconcile',async c=>{
   const currency=choice(form.currency,'currency',currencies)
   const customer=id(form.customer)
   const method=choice(form.method,'payment method',methods)
+  if(method==='Linkwa'&&currency!=='USD')throw new InputError('Use USD for Linkwa payments.')
   const ref=singleLine(form.reference,'a unique transaction reference',100)
   const paymentDate=date(form.paymentDate,'payment date')
   const amount=integer(form.amount,'payment amount',1,maxBill)

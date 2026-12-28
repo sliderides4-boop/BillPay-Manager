@@ -279,6 +279,8 @@ body { font-variant-numeric:tabular-nums }
 .prefs p{line-height:1.5;color:#45616e;font-size:.88rem}
 .online .shop-row,.prefs .shop-row{display:flex;flex-wrap:wrap;gap:8px}
 .online .shop-row>*,.prefs .shop-row>*{flex:1 auto}
+.online .stack span,.online .stack p{overflow-wrap:anywhere}
+.online .stack details{margin:0;padding:10px 12px}
 .online select{min-width:0;width:100%}
 .online strong[role]{display:block;padding:15px;border-radius:12px;background:#e5f5f1;color:#065d58}
 .online strong[role=alert]{background:#fff2e8;color:#993e19}

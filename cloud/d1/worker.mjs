@@ -1,4 +1,4 @@
-import {owner,gateway,callback} from './paynow.mjs'
+import {owner,gateway,callback,returned} from './linkwa.mjs'
 import {catalog} from './catalog.mjs'
 import {extendsHistory} from '../records.mjs'
 import {validate} from '../validate.mjs'
@@ -25,7 +25,7 @@ async function sync(request,env){
   const path=new URL(request.url).pathname
   if(path==='/owner'||path==='/owner/api')return owner(request,env)
   if(path==='/payment/result')return callback(request,env)
-  if(path==='/payment/return')return new Response('BillPay Manager · Return to BillPay and check payment status. This page does not confirm payment.',{headers:{'Content-Type':'text/plain;charset=UTF-8','Cache-Control':'no-store'}})
+  if(path==='/payment/return')return returned(request,env)
   if(request.method==='GET'&&path.startsWith('/billpay/v1/catalog/'))return catalog(path.slice('/billpay/v1/catalog/'.length),env.SYNC)
   if(request.method==='GET'&&path==='/health'){
     if(!env.BILLPAY_NAME||!/^[a-f0-9]{64}$/.test(env.BILLPAY_TOKEN_SHA256??'')) return reply(503)
