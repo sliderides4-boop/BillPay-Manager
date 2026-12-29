@@ -38,7 +38,7 @@ export async function exchange(db,token,{workspace,endpoint,secret,command,invoi
   }
   if(command!=='sync'){
     if(!last || last[1]!==hash) throw Error('Sync this workspace first.')
-    if(command==='payment')return JSON.stringify(await call('payment',{provider:'linkwa',operation,mode,ref,reference,invoice,version:hash}))
+    if(command==='payment')return JSON.stringify(await call('payment',{provider:'smilepay',operation,mode,ref,reference,invoice,version:hash}))
     return (await call(command,{invoice,version:hash})).message
   }
   const remote=await call('head')

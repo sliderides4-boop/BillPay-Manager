@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { localWorker } from './local-worker.mjs'
 
-test('Linkwa Basic links, sandbox isolation and single verified receipt', {skip:!process.env.BILLPAY_DEVICE, timeout: 80_000 }, async t => {
+test('SmileCash hosted checkout, sandbox isolation and single verified receipt', {skip:!process.env.BILLPAY_DEVICE, timeout: 80_000 }, async t => {
   let url
   if(process.env.BILLPAY_DEVICE){
     const server=await preview({configFile:'mobile/vite.config.js',preview:{host:'127.0.0.1',port:4173}})
@@ -71,7 +71,7 @@ test('Linkwa Basic links, sandbox isolation and single verified receipt', {skip:
     const req=route.request()
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST'}})
     const op=req.postDataJSON()
-    if(op.operation)assert.equal(op.provider,'linkwa')
+    if(op.operation)assert.equal(op.provider,'smilepay')
     const result={ok:true}
     if(req.url().endsWith('/head'))result.version=null
     if(req.url().endsWith('/push')){
@@ -81,7 +81,7 @@ test('Linkwa Basic links, sandbox isolation and single verified receipt', {skip:
     if(op.operation==='list')Object.assign(result,{channels:[{mode,currency:'USD'}],orders:[]})
     if(op.operation==='create'){
       posted++
-      order={invoice:op.invoice,ref:'abc',number:1,currency:'USD',mode,amount:6025,paid:4025,remote:'78ac6c7b-5671-4b6f-abf9-92c13c012345',status:'Created',link:'https://'+(mode==='test'?'sandbox.':'')+'linkwa.co.zw/pay/12345'}
+      order={invoice:op.invoice,ref:'abc',number:1,currency:'USD',mode,amount:6025,paid:4025,remote:'78ac6c7b-5671-4b6f-abf9-92c13c012345',status:'Created',link:'https://zbnet.zb.co.zw/'+(mode==='test'?'wallet_sandbox_checkout':'wallet_checkout')+'?reference=12345'}
       result.order=order
     }
     if(op.operation==='check'){
@@ -91,16 +91,7 @@ test('Linkwa Basic links, sandbox isolation and single verified receipt', {skip:
     return route.fulfill({status:200,json:result,headers:{'Access-Control-Allow-Origin':'*'}})
   })
   page.on('dialog',dialog=>dialog.accept())
-  await navigate('Linkwa')
-  await button('Basic links').click()
-  await page.getByLabel('USD invoice').selectOption({index:1})
-  await page.getByLabel('Paste your payment link').fill('https://linkwa.co.zw.invalid/pay/demo')
-  await page.getByText('Check the Linkwa checkout address.').waitFor()
-  await page.getByLabel('Paste your payment link').fill('https://linkwa.co.zw/pay/demo')
-  await button('Copy payment message').waitFor()
-  await button('Reconcile manually').click()
-  await page.getByLabel('Payment method').selectOption('Linkwa')
-  await navigate('Linkwa')
+  await navigate('SmileCash')
   await page.getByLabel('Phone pairing key').fill('1'.repeat(64))
   await button('Sync & load').click()
   for(const scenario of ['test','live']){
@@ -109,7 +100,7 @@ test('Linkwa Basic links, sandbox isolation and single verified receipt', {skip:
     await page.getByText('USD · '+mode.toUpperCase(),{exact:true}).waitFor()
     await page.getByLabel('Unpaid invoice').selectOption({index:1})
     await button('Create '+mode+' checkout').click()
-    await page.getByText('Open Linkwa').waitFor()
+    await page.getByText('Open SmileCash').waitFor()
     for(const width of [320,390,768,390]){
       await page.setViewportSize({width,height:844})
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
