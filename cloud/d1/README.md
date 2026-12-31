@@ -2,22 +2,24 @@
 
 The standalone billpay-sync Worker and D1 database serve one test business. The Android 0.2.1 app already understands these routes. The web billing app and the FDMS sandbox service are separate. This endpoint refuses fiscal requests. It does not handle tax certificates or register devices.
 
-## Deploy on Workers Free
+## Update the existing Workers Free installation
 
-1. Choose the Cloudflare account and enable its workers.dev subdomain. Confirm the names billpay-sync (Worker and D1 database) are available or already belong to this installation. The workflow reuses that database and updates that Worker.
-2. In GitHub Settings → Secrets and variables → Actions, add four repository secrets. CLOUDFLARE_ACCOUNT_ID identifies the account. CLOUDFLARE_API_TOKEN needs Workers Scripts Edit and D1 Edit for that account. BILLPAY_NAME must exactly match the business in the Android app. BILLPAY_TOKEN must be a new random 32-byte secret encoded as 64 lowercase hexadecimal characters. Keep the pairing key in a password manager and never enter a Cloudflare API token on a phone.
-3. In Actions run Deploy BillPay D1 sync on main. It tests the adapter, finds or creates D1, applies migrations and deploys the Worker. Copy the HTTPS workers.dev origin from the deployment output. Opening the URL in a browser returns 404 by design.
-4. On the original phone open Cloud & ZIMRA. Enter that origin without a path and the pairing key. Tap Sync now. On a second device create an empty business with the same name and sync. Never uninstall an app to re-pair. Devices already linked to a different origin need a separate migration. This workflow does not transfer records from Render.
+This release workflow is **update-only** for the existing billpay-sync Worker at https://billpay-sync.sliderides4.workers.dev. It will not create a Worker, create a database, apply migrations or rotate credentials. New installations require a separate, explicitly reviewed provisioning process.
+
+1. Keep the existing Cloudflare account and CI secrets unchanged. The existing BILLPAY_NAME and BILLPAY_TOKEN are used only to authenticate a read-only snapshot-head check; the deployment inherits the Worker's pairing and owner secrets. Never create replacement keys or paste them into chat.
+2. In GitHub Actions run Deploy BillPay D1 sync on main with **preflight** first. The script verifies the account subdomain, sole active/latest Worker version, exact SYNC UUID and existing protected bindings, confirms the current migration history and checks the existing pairing against the live origin. It rejects a live-enabled or unverified SmileCash flag.
+3. If preflight passes, verify existing owner sign-in privately, then select **update** during a quiet sync window. The script repeats preflight, deploys without replacing secret values, keeps existing variables, and checks the active version, SYNC binding, authenticated snapshot head and the new owner page after deployment. Confirm existing owner sign-in again. A failed continuity check requires investigation; do not blindly rerun or roll back.
+4. Existing Android devices retain their origin and pairing. Do not uninstall, reset, upload a test snapshot, or migrate a different business to demonstrate continuity.
 
 ## Limits and recovery
 
-Sync is manual. Use fictional data until tested on the target devices. Sync before and after each trading session. Two independently changed copies stop for reconciliation. Never delete one of them to resolve a conflict. The 5 MB request ceiling includes JSON metadata. D1 retains only the latest three successful snapshots as chunks. They are not independent backups. The entire dataset is processed per request, so Workers Free CPU limits may be reached earlier. Monitor the Cloudflare usage dashboard. Keep private backups and rotate a compromised pairing key by updating the secret and redeploying. One shared key grants access to every record of this business.
+Sync is manual. Use fictional data until tested on the target devices. Sync before and after each trading session. Two independently changed copies stop for reconciliation. Never delete one of them to resolve a conflict. The 5 MB request ceiling includes JSON metadata. D1 retains only the latest three successful snapshots as chunks. They are not independent backups. The entire dataset is processed per request, so Workers Free CPU limits may be reached earlier. Monitor the Cloudflare usage dashboard. Keep private backups. If a pairing key is compromised, use a dedicated reviewed key-rotation procedure that accounts for existing encrypted payment settings and devices. One shared key grants access to every record of this business.
 
 For development run node --test tests/cloud.test.mjs after installing both lockfiles. The zero database ID is only for local Wrangler. The deployment script writes the real resource binding into an ignored temporary file and removes it on exit.
 
 ## Checking a deployment
 
-GET /health returns {"ok":true} when the production configuration is present and the Worker can query the D1 snapshot table. This does not test the phone key. The deployment script accepts the original BILLPAY_TOKEN secret and stores only BILLPAY_TOKEN_SHA256 in the Worker. This verifier is the lowercase hex SHA-256 digest of the UTF-8 string "Bearer " followed by the exact 64-character key. Never use the verifier as the phone key. Reuse the same pairing key for future deployments unless rotating it intentionally.
+GET /health returns {"ok":true} when the production configuration is present and the Worker can query the D1 snapshot table. This does not test the phone key. The deployment script checks the original BILLPAY_TOKEN against the deployed BILLPAY_TOKEN_SHA256 and does not replace the existing verifier. This verifier is the lowercase hex SHA-256 digest of the UTF-8 string "Bearer " followed by the exact 64-character key. Never use the verifier as the phone key. Reuse the same pairing key for updates. Do not rotate it as part of this deployment.
 
 ## Public product suggestions
 
