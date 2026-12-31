@@ -1,0 +1,30 @@
+name: BillPay one-time read-only preflight
+on:
+  push:
+    branches: [ops/billpay-preflight-20261231]
+    paths: [.github/workflows/billpay-read-only-preflight.yml]
+permissions:
+  contents: read
+concurrency: billpay-sync-deploy
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/ops/billpay-preflight-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9035c5de8e87f6b56071f427d99852bcb83df33d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: node --test tests/deploy-guard.test.mjs
+      - name: Read-only continuity check of existing BillPay installation
+        run: node cloud/d1/deploy.mjs --preflight-only
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BILLPAY_NAME: ${{ secrets.BILLPAY_NAME }}
+          BILLPAY_TOKEN: ${{ secrets.BILLPAY_TOKEN }}
